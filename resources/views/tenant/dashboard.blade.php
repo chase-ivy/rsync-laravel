@@ -290,7 +290,7 @@
                     <p>You can request maintenance once you are renting a room.</p>
                 </div>
             @else
-                <form class="card form" method="POST" action="{{ route('tenant.maintenance.store') }}">
+                <form class="card form" method="POST" enctype="multipart/form-data" action="{{ route('tenant.maintenance.store') }}">
                     @csrf
                     <h3 class="card-title">Report a problem</h3>
                     <div class="field">
@@ -304,6 +304,11 @@
                     <div class="field">
                         <label for="m-desc">What needs fixing?</label>
                         <textarea id="m-desc" name="description" rows="4" maxlength="1000" required placeholder="e.g. The bathroom faucet is leaking">{{ old('description') }}</textarea>
+                    </div>
+                    <div class="field">
+                        <label for="m-photo">Add a picture (optional)</label>
+                        <input id="m-photo" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp">
+                        <small class="muted">JPG, PNG or WEBP. Maximum 5 MB.</small>
                     </div>
                     <button type="submit" class="btn btn-ink btn-block">Send request</button>
                 </form>

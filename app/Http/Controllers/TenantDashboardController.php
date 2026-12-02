@@ -48,7 +48,7 @@ class TenantDashboardController extends Controller
         $isErr = $msg && str_starts_with($msg, 'err:');
 
         // New: the tenant's own maintenance requests and payments.
-        $maintenance = MaintenanceRequest::with('room:room_id,room_name')
+        $maintenance = MaintenanceRequest::with(['room:room_id,room_name', 'images'])
             ->where('tenant_id', $user->user_id)
             ->orderByDesc('submitted_at')
             ->orderByDesc('request_id')

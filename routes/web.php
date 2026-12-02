@@ -16,6 +16,7 @@ use App\Http\Controllers\LandlordContractController;
 use App\Http\Controllers\LandlordController;
 use App\Http\Controllers\LandlordTenantController;
 use App\Http\Controllers\MaintenanceController;
+use App\Http\Controllers\MaintenanceImageController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\RoomApplicationController;
@@ -68,6 +69,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/account/permit/{id}', [AccountController::class, 'permit'])->whereNumber('id')->name('account.permit.show');   // owner or admin only
     Route::get('/account/documents/{id}/{type}', [AccountController::class, 'document'])->whereNumber('id')->where('type', '[a-z_]+')->name('account.documents.show');   // owner or admin only
     Route::get('/account/valid-id/{id}', [AccountController::class, 'validId'])->whereNumber('id')->name('account.valid-id.show');   // tenant, admin, their landlord
+    Route::get('/maintenance-images/{image}', [MaintenanceImageController::class, 'show'])->whereNumber('image')->name('maintenance.images.show');
 
     // Filling in your details needs a verified email first.
     Route::middleware('verified')->group(function () {

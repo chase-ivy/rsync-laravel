@@ -39,6 +39,15 @@
                         <td>
                             {{ $req->description }}
                             @if ($req->landlord_note)<div class="card-sub">Landlord: {{ $req->landlord_note }}</div>@endif
+                            @if ($req->images->isNotEmpty())
+                                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+                                    @foreach ($req->images as $photo)
+                                        <a href="{{ route('maintenance.images.show', $photo->image_id) }}" target="_blank" rel="noopener">
+                                            <img src="{{ route('maintenance.images.show', $photo->image_id) }}" alt="Repair photo for {{ $code($req->request_id) }}" loading="lazy" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #ddd;">
+                                        </a>
+                                    @endforeach
+                                </div>
+                            @endif
                         </td>
                         <td>{{ $req->submitted_at?->format('Y-m-d') ?? '—' }}</td>
                         <td><span class="badge badge-{{ \Illuminate\Support\Str::slug($req->status) }}">{{ $req->status }}</span></td>

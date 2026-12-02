@@ -80,7 +80,23 @@
                         <h3 class="rq-t" id="repair-{{ $rid }}-t">{{ $req->description ?: 'No description' }}</h3>
                         <p class="rq-meta"><b>{{ $req->room?->room_name ?? 'Room removed' }}</b> · {{ $tenantName }}<br>
                             Sent {{ $when($req->submitted_at) }}@if ($s === 'Completed' && $req->resolved_at) · Done {{ $req->resolved_at->format($req->resolved_at->year === $now->year ? 'M j' : 'M j, Y') }}@endif</p>
-                        @if ($s === 'Pending')
+                        @if ($req->images && $req->images->isNotEmpty())
+                            <div class="rq-photos" style="margin: 15px 0;">
+                                <strong>Attached photo{{ $req->images->count() > 1 ? 's' : '' }}</strong>
+                                <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px;">
+                                    @foreach ($req->images as $image)
+                                        <a href="{{ route('maintenance.images.show', $image->image_id) }}" target="_blank" rel="noopener">
+                                            <img
+                                                src="{{ route('maintenance.images.show', $image->image_id) }}"
+                                                alt="Repair photo"
+                                                style="width: 130px; height: 100px; object-fit: cover; border-radius: 8px;"
+                                            >
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
+                            @if ($s === 'Pending')
                             <p class="rq-age">{{ $waitDays === 0 ? 'Sent today' : 'Waiting ' . $plural($waitDays, 'day', 'days') }}</p>
                         @endif
                         @if ($req->landlord_note)

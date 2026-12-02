@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class MaintenanceRequestImage extends Model
+{
+    protected $table = 'maintenance_request_images';
+
+    protected $primaryKey = 'image_id';
+
+    public $timestamps = false;
+
+    protected $fillable = [
+        'request_id',
+        'path',
+        'original_name',
+        'mime_type',
+        'size',
+        'uploaded_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'request_id' => 'integer',
+            'file_size' => 'integer',
+            'created_at' => 'datetime',
+        ];
+    }
+
+    public function maintenanceRequest(): BelongsTo
+    {
+        return $this->belongsTo(MaintenanceRequest::class, 'request_id', 'request_id');
+    }
+}

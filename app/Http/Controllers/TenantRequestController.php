@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\MaintenanceRequest;
 use App\Models\Payment;
 use App\Models\Tenancy;
+use App\Support\MaintenancePhotos;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * New tenant features (not in the old app): ask for maintenance and report a payment.
@@ -22,6 +25,8 @@ class TenantRequestController extends Controller
         $v = Validator::make($request->all(), [
             'room_id' => ['required', 'integer'],
             'description' => ['required', 'string', 'max:1000'],
+            'photos' => ['nullable', 'array', 'max:5'],
+            'photos.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'description.required' => 'Please describe the problem.',
         ]);
@@ -44,6 +49,41 @@ class TenantRequestController extends Controller
             'submitted_at' => now(),
         ]);
         $req->save();
+
+        // Store optional repair photos privately and link each one to this request.
+        $stored = [];
+        try {
+            foreach ($request->file('photos', []) as $photo) {
+                $mime = $photo->getMimeType() ?: 'application/octet-stream';
+                $extension = match ($mime) {
+                    'image/jpeg' => 'jpg',
+                    'image/png' => 'png',
+                    'image/webp' => 'webp',
+                    default => throw new \RuntimeException('Unsupported repair photo type.'),
+                };
+                $filename = Str::uuid() . '.' . $extension;
+
+                MaintenancePhotos::store($photo, $filename);
+                $stored[] = $filename;
+
+                $req->images()->create([
+                    'path' => $filename,
+                    'original_name' => $photo->getClientOriginalName(),
+                    'mime_type' => $mime,
+                    'size' => $photo->getSize(),
+                    'uploaded_at' => now(),
+                ]);
+            }
+        } catch (Throwable $e) {
+            foreach ($stored as $filename) {
+                MaintenancePhotos::delete($filename);
+            }
+            $req->delete();
+            report($e);
+
+            return $this->back('err:We could not save the repair photos. Please try again.');
+        }
+
         \App\Support\RepairNotifier::created($req, $request->user());   // never throws
 
         return $this->back('Maintenance request sent. Your landlord will be notified.');

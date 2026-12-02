@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** One row of `maintenance_requests`. Note: tenant_id points to users.user_id. */
 class MaintenanceRequest extends Model
@@ -41,5 +42,11 @@ class MaintenanceRequest extends Model
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class, 'room_id', 'room_id');
+    }
+
+    /** Photos attached to this maintenance request. */
+    public function images(): HasMany
+    {
+        return $this->hasMany(MaintenanceRequestImage::class, 'request_id', 'request_id');
     }
 }
