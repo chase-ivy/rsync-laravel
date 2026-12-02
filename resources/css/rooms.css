@@ -1,0 +1,28 @@
+/* RSYNC rooms page. Room filters, cards and the map: browse.css (shared with the home page). */
+@import './browse.css';
+@import './public-nav.css';
+@import './apply-dialog.css';   /* the Apply window */
+
+:root{--ink:#0a0a0f;--ink2:#3d3d4a;--ink3:#5c5c6b;--bg:#f4f3ef;--amber:#e8a020;--red:#dc2626;--border:rgba(0,0,0,.08);--border-strong:rgba(0,0,0,.12);--r:16px;--sh:0 2px 12px rgba(0,0,0,.06);}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);}
+a{text-decoration:none;}
+
+/* Title and filters in one band */
+.page-hero{padding:22px 0;border-bottom:1px solid var(--border);background:linear-gradient(180deg,rgba(232,160,32,.07),transparent);}
+.page-hero-inner{width:min(1680px,100% - 64px);margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;}
+.page-hero h1{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;letter-spacing:-.5px;}
+.page-hero p{color:var(--ink3);font-size:14px;margin-top:2px;}
+
+footer{background:var(--ink);border-top:1px solid rgba(255,255,255,.06);padding:22px 32px;display:flex;justify-content:space-between;align-items:center;}
+.foot-logo{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:#fff;letter-spacing:2px;}
+.foot-logo span{color:var(--amber);}
+footer p{font-size:12px;color:rgba(255,255,255,.7);}
+
+@media (max-width:1280px){.page-hero-inner{grid-template-columns:1fr;gap:14px;}}
+@media (max-width:720px){
+    .page-hero{padding:16px 0;}
+    .page-hero-inner{width:calc(100% - 32px);}
+    .page-hero h1{font-size:24px;}
+    footer{flex-direction:column;gap:6px;padding:18px;}
+}

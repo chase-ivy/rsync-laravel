@@ -1,0 +1,85 @@
+/* RSYNC landlord Tenants page: one block per room, one row per tenant (a small card on phones).
+   Builds on the landlord pages' styles (landlord-dashboard.css: top bar, buttons, windows, footer). */
+@import './landlord-dashboard.css';
+
+.mut{color:var(--ink3);font-size:14px;}
+.tel{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:rgba(0,0,0,.35);text-underline-offset:3px;}
+.tel:hover{text-decoration-color:currentColor;}
+
+/* Status chips: always a word, the dot only adds colour */
+.st{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:13.5px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap;line-height:1.35;}
+.st::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;}
+.st.ok{background:#d1fae5;color:#065f46;}
+.st.due{background:#fef3c7;color:#92400e;}
+.st.late{background:#fee2e2;color:#991b1b;}
+.st.info{background:#e0ecff;color:#1e40af;}
+.st.off{background:#ecebe6;color:#45454f;}
+
+/* One block per room */
+.tg{display:flex;flex-direction:column;gap:16px;}
+.tg-room{background:#fff;border:1px solid var(--border);border-radius:var(--r);}
+.tg-h{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--border);background:var(--soft);border-radius:var(--r) var(--r) 0 0;}
+.tg-h h2{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;}
+.tg-facts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--ink2);}
+.tg-facts b{color:var(--ink);}
+.tg-row{display:grid;grid-template-columns:minmax(200px,1.3fr) minmax(170px,1.1fr) minmax(150px,1fr) minmax(130px,.8fr) auto;gap:12px 20px;align-items:center;padding:14px 20px;}
+.tg-row+.tg-row{border-top:1px solid var(--border);}
+.tg-who{display:flex;gap:12px;align-items:center;min-width:0;}
+.tg-who>div{min-width:0;display:flex;flex-direction:column;align-items:flex-start;}
+.tg-who b{font-size:16px;line-height:1.3;overflow-wrap:anywhere;}
+.tg-who .tel{font-size:14.5px;min-height:24px;}
+.tg-cell{display:flex;flex-direction:column;gap:3px;font-size:15px;line-height:1.4;min-width:0;}
+.tg-cell small{font-size:13px;color:var(--ink3);}
+.tg-due{font-size:13px;color:var(--ink3);}
+.tg-act{display:flex;gap:8px;align-items:center;justify-content:flex-end;}
+.tg-act .chat-badge{margin-left:2px;}
+.foot-note{margin-top:16px;font-size:14.5px;color:var(--ink3);}
+.foot-note a{color:var(--ink2);font-weight:600;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;margin:-12px 0;}
+
+/* More menu */
+.more{position:relative;display:inline-flex;}
+.more>.btn .bx-chevron-down{font-size:20px;transition:transform .15s;}
+.more>.btn[aria-expanded="true"]{border-color:var(--ink);}
+.more>.btn[aria-expanded="true"] .bx-chevron-down{transform:rotate(180deg);}
+.menu{position:absolute;right:0;top:calc(100% + 6px);width:250px;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.16);padding:6px;z-index:40;}
+.menu a,.menu button,.menu-off{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;font-size:15px;font-weight:500;color:var(--ink);text-align:left;cursor:pointer;}
+.menu a:hover,.menu button:hover,.menu a:focus-visible,.menu button:focus-visible{background:#f4f3ef;}
+.menu i{font-size:20px;color:var(--ink2);}
+.menu hr{border:0;border-top:1px solid var(--border);margin:6px 4px;}
+.menu .danger,.menu .danger i{color:var(--red);}
+.menu-off{cursor:default;color:var(--ink3);}
+.menu-off i{color:var(--ink3);}
+
+/* Small window: contact details, payments */
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px 14px;font-size:15px;}
+.kv dt{color:var(--ink3);font-size:14px;padding-top:1px;}
+.kv dd{min-width:0;overflow-wrap:anywhere;}
+.pay-t{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:12px;}
+.pay-t th{text-align:left;font-size:13.5px;font-weight:600;color:var(--ink3);padding:6px 8px 6px 0;border-bottom:1px solid var(--border);}
+.pay-t td{padding:8px 8px 8px 0;border-bottom:1px solid var(--border);}
+#info_body .hint{font-size:14px;color:var(--ink2);}
+.dlg-t .btn{flex:none;}
+
+@media (min-width:1101px){
+    /* Same column widths in every block, so Stay / Rent / Contract line up down the page. */
+    .tg-row{grid-template-columns:minmax(0,1fr) 230px 180px 150px 300px;}
+}
+@media (max-width:1100px){
+    .tg-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);}
+    .tg-row .tg-who{grid-column:1/-1;}
+    .tg-row .tg-act{grid-column:1/-1;justify-content:flex-start;}
+}
+@media (max-width:900px){
+    .wrap{width:calc(100% - 32px);padding:18px 0 28px;}
+    .tg-h{padding:12px 16px;}
+    .tg-facts{margin-left:0;width:100%;}
+    .tg-row{grid-template-columns:1fr 1fr;padding:14px 16px;}
+    .tg-row .tg-act{display:grid;grid-template-columns:minmax(0,1fr) auto;}
+    .tg-act .btn{min-height:44px;}
+    .tg-who .tel{min-height:44px;display:inline-flex;align-items:center;}   /* a 44px tap target for the phone number */
+    .more,.more>.btn{width:100%;}
+    .menu a,.menu button,.menu-off{min-height:48px;}
+    .kv{grid-template-columns:1fr;gap:2px;}
+    .kv dd{margin-bottom:10px;}
+}
+@media (prefers-reduced-motion:reduce){.more>.btn .bx-chevron-down{transition:none;}}

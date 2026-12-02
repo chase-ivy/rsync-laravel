@@ -1,0 +1,88 @@
+{{--
+    Top bar of the public pages (home, rooms, one room, how it works). Styles: resources/css/public-nav.css,
+    behaviour (account menu, phone Menu): resources/js/public-nav.js. Links: App\Support\PublicNav.
+    Desktop: a row of tabs (icon above the word). Phones: the same tabs at the bottom, plus "Menu" for the rest.
+    Optional: $skipTo = id of the page's main content (adds a "Skip to ..." link, the first Tab stop), $skipLabel.
+    Landlords and sublessors also get the Notices bell after the account button (partials/notice-bell).
+--}}
+@php
+    $user = auth()->user();
+    $nav = \App\Support\PublicNav::for($user);
+    $here = fn (array $l) => $l['current'] ? ' aria-current="page"' : '';
+@endphp
+@isset($skipTo)
+<a class="pn-skip" href="#{{ $skipTo }}">{{ $skipLabel ?? 'Skip to content' }}</a>
+@endisset
+<header class="pn" data-public-nav>
+    <div class="pn-row">
+        <a class="pn-logo" href="{{ route('home') }}" aria-label="RSYNC home">RS<span>Y</span>NC</a>
+
+        <nav class="pn-tabs-top" aria-label="Main">
+            @foreach ($nav['main'] as $l)
+                <a class="pn-tl" href="{{ $l['url'] }}"{!! $here($l) !!}><i class="bx {{ $l['icon'] }}" aria-hidden="true"></i>{{ $l['label'] }}</a>
+            @endforeach
+        </nav>
+
+        <div class="pn-right">
+            @if ($user)
+                <div class="pn-acct">
+                    <button type="button" class="pn-acct-btn" data-pn-toggle aria-expanded="false" aria-controls="pn-acct-menu">
+                        @include('partials.avatar', ['u' => $user, 'size' => 32])
+                        <span class="pn-name">{{ \App\Support\PublicNav::shortName($user) }}</span>
+                        <i class="bx bx-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="pn-pop" id="pn-acct-menu" hidden>
+                        <div class="pn-who"><b>{{ $user->name }}</b><span>{{ \App\Support\PublicNav::roleWord($user) }} · {{ $user->email }}</span></div>
+                        @foreach ($nav['extra'] as $l)
+                            <a href="{{ $l['url'] }}"><i class="bx {{ $l['icon'] }}" aria-hidden="true"></i>{{ $l['label'] }}</a>
+                        @endforeach
+                        <a href="{{ route('account') }}"><i class="bx bx-user" aria-hidden="true"></i>Account</a>
+                        <hr>
+                        <a href="{{ route('logout') }}"><i class="bx bx-log-out" aria-hidden="true"></i>Log out</a>
+                    </div>
+                </div>
+                @if ($nav['role'] === 'landlord')
+                    @include('partials.notice-bell', ['user' => $user])
+                @endif
+                <a class="pn-phone-ava" href="{{ route('account') }}" aria-label="Account">@include('partials.avatar', ['u' => $user, 'size' => 40])</a>
+            @else
+                <a class="pn-btn pn-line pn-desk" href="{{ route('login') }}">Log in</a>
+                <a class="pn-btn pn-amber" href="{{ route('register') }}">Sign up</a>
+            @endif
+        </div>
+    </div>
+
+    {{-- Phones: four tabs at the bottom; the last one opens the Menu with every page. --}}
+    <nav class="pn-tabs" aria-label="Main (phone)">
+        @foreach ($nav['tabs'] as $l)
+            <a class="pn-tab" href="{{ $l['url'] }}"{!! $here($l) !!}><i class="bx {{ $l['icon'] }}" aria-hidden="true"></i>{{ $l['short'] }}</a>
+        @endforeach
+        <button type="button" class="pn-tab" data-pn-toggle aria-expanded="false" aria-controls="pn-sheet"><i class="bx bx-menu" aria-hidden="true"></i>Menu</button>
+    </nav>
+
+    <div class="pn-sheet" id="pn-sheet" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+        <div class="pn-sheet-head">
+            <a class="pn-logo" href="{{ route('home') }}" aria-label="RSYNC home">RS<span>Y</span>NC</a>
+            <button type="button" class="pn-close" data-pn-close><i class="bx bx-x" aria-hidden="true"></i>Close</button>
+        </div>
+        <div class="pn-sheet-body">
+            @if ($user)
+                <div class="pn-me">@include('partials.avatar', ['u' => $user, 'size' => 44])<div><b>{{ $user->name }}</b><span>{{ \App\Support\PublicNav::roleWord($user) }}</span></div></div>
+            @endif
+            @foreach ($nav['list'] as $group)
+                @if (! $loop->first)<div class="pn-sep"></div>@endif
+                @foreach ($group as $l)
+                    <a class="pn-rowlink" href="{{ $l['url'] }}"{!! $here($l) !!}><i class="bx {{ $l['icon'] }} pn-lead" aria-hidden="true"></i>{{ $l['label'] }}<i class="bx bx-chevron-right" aria-hidden="true"></i></a>
+                @endforeach
+            @endforeach
+        </div>
+        <div class="pn-sheet-foot">
+            @if ($user)
+                <a class="pn-btn pn-line" href="{{ route('logout') }}"><i class="bx bx-log-out" aria-hidden="true"></i>Log out</a>
+            @else
+                <a class="pn-btn pn-line" href="{{ route('login') }}">Log in</a>
+                <a class="pn-btn pn-dark" href="{{ route('register') }}">Sign up</a>
+            @endif
+        </div>
+    </div>
+</header>

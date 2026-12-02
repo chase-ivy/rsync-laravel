@@ -1,0 +1,40 @@
+/* RSYNC landlord Bills page. Builds on the landlord pages' styles. */
+@import './landlord-dashboard.css';
+
+.bl-add{margin-bottom:20px;padding:0;}
+.bl-add>summary{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;font-weight:700;font-size:16px;cursor:pointer;list-style:none;}
+.bl-add>summary::-webkit-details-marker{display:none;}
+.bl-add>summary i{font-size:20px;}
+.bl-add[open]>summary{border-bottom:1px solid var(--border);}
+.bl-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;padding:16px 18px 18px;}
+.bl-form .btn{grid-column:1/-1;justify-self:start;}
+.bl-opt{font-weight:400;color:var(--ink3);font-size:14px;}
+.bl-none{padding:14px 18px;color:var(--ink2);font-size:15px;}
+.bl-sec .bl-none{padding:4px 2px;}
+
+.bl-sec{margin-bottom:24px;}
+.bl-sec h2{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;margin-bottom:10px;}
+.bl-sec h2 .n{font-size:14px;font-weight:700;color:var(--ink2);background:#fff;border-radius:999px;padding:0 9px;line-height:22px;}
+
+.bl{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 16px;scroll-margin-top:90px;}
+.bl+.bl{margin-top:10px;}
+.bl:target{box-shadow:0 0 0 3px var(--amber);}
+.bl-reported{border-left:4px solid var(--amber);}
+.bl-overdue{border-left:4px solid var(--red);}
+.bl-main{min-width:0;}
+.bl h3{font-size:16px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;}
+.bl-amt{margin-left:6px;font-weight:700;color:var(--ink2);white-space:nowrap;}
+.bl-meta{font-size:14.5px;color:var(--ink2);overflow-wrap:anywhere;}
+.bl-due{font-size:14px;color:var(--ink3);margin-top:2px;}
+.bl-overdue .bl-due{color:var(--red);font-weight:600;}
+.bl-act{display:flex;gap:8px;flex:none;}
+.bl-act form{margin:0;}
+
+@media (max-width:900px){
+    .wrap{width:calc(100% - 32px);padding:18px 0 28px;}
+    .bl-form{grid-template-columns:1fr;}
+    .bl{flex-direction:column;align-items:stretch;}
+    .bl-act .btn{min-height:44px;flex:1;}
+    .bl-act form{flex:1;display:flex;}
+    .bl-act form .btn{width:100%;}
+}

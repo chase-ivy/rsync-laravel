@@ -1,0 +1,37 @@
+/* RSYNC "How it works" page: the top bar plus plain numbered steps. */
+@import './public-nav.css';
+
+:root{--ink:#0a0a0f;--ink2:#2e2e3a;--mute:#555564;--bg:#f4f3ef;--amber:#e8a020;--border:rgba(0,0,0,.09);}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);}
+a{text-decoration:none;color:inherit;}
+
+.info{width:min(880px,100% - 64px);margin:0 auto;padding:44px 0 64px;}
+.info-head h1{font-family:'Syne',sans-serif;font-size:32px;font-weight:800;letter-spacing:-.4px;}
+.info-head p{font-size:17px;color:var(--mute);margin-top:6px;}
+.info-sec{background:#fff;border:1px solid var(--border);border-radius:18px;padding:28px 30px;margin-top:28px;scroll-margin-top:90px;}
+.info-sec h2{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700;margin-bottom:18px;}
+.info-sec h2 i{font-size:26px;}
+.steps{list-style:none;display:grid;gap:18px;margin-bottom:24px;}
+.steps li{display:flex;gap:16px;align-items:flex-start;}
+.num{flex:none;width:36px;height:36px;border-radius:50%;background:var(--amber);color:var(--ink);font-weight:800;font-size:17px;display:grid;place-items:center;}
+.steps h3{font-size:18px;font-weight:700;margin-bottom:4px;}
+.steps p{font-size:16px;line-height:1.6;color:var(--ink2);}
+.info-btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:12px;font-size:16px;font-weight:700;}
+.info-btn.dark{background:var(--ink);color:#fff;}
+.info-btn.amber{background:var(--amber);color:var(--ink);}
+.info-link{display:inline-flex;align-items:center;min-height:48px;margin-left:14px;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px;}
+.info :focus-visible{outline:3px solid #1d4ed8;outline-offset:2px;border-radius:8px;}
+
+footer{background:var(--ink);padding:22px 32px;display:flex;justify-content:space-between;align-items:center;}
+.foot-logo{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:#fff;letter-spacing:2px;}
+.foot-logo span{color:var(--amber);}
+footer p{font-size:13px;color:rgba(255,255,255,.7);}
+
+@media (max-width:720px){
+    .info{width:calc(100% - 32px);padding:28px 0 40px;}
+    .info-head h1{font-size:26px;}
+    .info-sec{padding:20px 18px;}
+    .info-link{margin-left:0;}
+    footer{flex-direction:column;gap:6px;padding:20px;}
+}
