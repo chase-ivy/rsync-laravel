@@ -45,7 +45,7 @@ class TenancyNotice extends Notification
     {
         return $this->for === 'landlord'
             ? route('landlord.tenants') . '?chat=t' . $this->tenancyId . '#tenancy-' . $this->tenancyId
-            : route('tenant.dashboard') . '?chat=t' . $this->tenancyId . '#overview';
+            : route('tenant.dashboard') . '?chat=t' . $this->tenancyId;
     }
 
     public function toMail(object $notifiable): MailMessage

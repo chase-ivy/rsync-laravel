@@ -1,58 +1,13 @@
-// RSYNC tenant dashboard: switch between sections, and the slide-in menu on phones/tablets.
-// Without JavaScript every section simply shows one after another.
+// RSYNC tenant pages: the slide-in menu on phones/tablets, the viewing-time and cancel windows, the notice pager.
+// Every section is its own page, so the menu links are ordinary links.
 import { initNoticePager } from './notice-pager.js';
 import { initChat } from './chat.js';
 
 document.documentElement.classList.add('js');
 
-const panels = [...document.querySelectorAll('[data-panel]')];
-const links = [...document.querySelectorAll('[data-panel-link]')];
-const tabs = [...document.querySelectorAll('.tabs [data-panel-link]')];
 const side = document.getElementById('td-menu');
 const scrim = document.querySelector('.scrim');
 const menuBtn = document.querySelector('[data-menu-open]');
-const KEY = 'rsync-tenant-return';   // section to come back to after a form reloads the page
-
-function show(name, focus) {
-    if (!panels.some(p => p.dataset.panel === name)) name = 'overview';
-    panels.forEach(p => p.classList.toggle('is-active', p.dataset.panel === name));
-    document.body.dataset.section = name;
-    tabs.forEach(a => {
-        if (a.dataset.panelLink === name) a.setAttribute('aria-current', 'page');
-        else a.removeAttribute('aria-current');
-    });
-    if (focus) document.getElementById(name)?.focus({ preventScroll: true });
-}
-
-links.forEach(a => a.addEventListener('click', e => {
-    e.preventDefault();
-    const name = a.dataset.panelLink;
-    history.replaceState(null, '', '#' + name);
-    show(name, true);
-    setMenu(false);
-    window.scrollTo({ top: 0 });
-}));
-
-// Sections can take focus after switching, for keyboard and screen-reader users.
-panels.forEach(p => p.setAttribute('tabindex', '-1'));
-
-// After a form is sent the page reloads (without a #hash): come back to the same section, once.
-document.querySelectorAll('[data-panel] form').forEach(f => f.addEventListener('submit', () => {
-    try { sessionStorage.setItem(KEY, f.closest('[data-panel]').dataset.panel); } catch (e) { /* private mode */ }
-}));
-let back = null;
-try { back = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch (e) { /* private mode */ }
-
-show(location.hash.slice(1) || back || 'overview', false);
-
-// A link to a section on this same page (e.g. a notice "…/tenant/dashboard#applications") only changes the #hash:
-// switch to that section too.
-window.addEventListener('hashchange', () => {
-    const name = location.hash.slice(1);
-    if (!panels.some(p => p.dataset.panel === name)) return;
-    show(name, true);
-    window.scrollTo({ top: 0 });
-});
 
 // Slide-in menu (phones and tablets). On laptops the menu is always on screen.
 const isOpen = () => side?.classList.contains('is-open');
@@ -193,7 +148,6 @@ if (tvDlg && tvForm) {
             (date.value ? time : date).focus();
             return;
         }
-        try { sessionStorage.setItem(KEY, 'applications'); } catch (x) { /* private mode */ }
         tvForm.querySelector('[type=submit]').disabled = true;
     });
 
@@ -219,7 +173,6 @@ document.getElementById('tc_go')?.addEventListener('click', e => {
     if (!cancelForm) return;
     e.currentTarget.disabled = true;
     e.currentTarget.textContent = 'Cancelling…';
-    try { sessionStorage.setItem(KEY, 'applications'); } catch (x) { /* private mode */ }
     cancelForm.submit();
 });
 

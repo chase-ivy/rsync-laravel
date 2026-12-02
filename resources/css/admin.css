@@ -107,3 +107,19 @@ a.pager-btn:hover{background:rgba(0,0,0,.04);}
 .mr-table .card-sub{color:#5c5c6b;}
 .mr-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:4px;color:var(--ink);}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+
+/* Admin dashboard filters and transaction exports */
+.admin-filter{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:16px 24px;border-bottom:1px solid var(--border);}
+.admin-filter .field{min-width:min(250px,100%);}
+.admin-filter .field input,.admin-filter .field select{font:inherit;font-size:14px;padding:10px 12px;border:1px solid rgba(0,0,0,.16);border-radius:9px;background:#fff;min-height:40px;}
+.admin-filter .btn{min-height:40px;}
+.export-actions{display:flex;flex-wrap:wrap;gap:8px;}
+@media(max-width:640px){.admin-filter{padding:14px;align-items:stretch;}.admin-filter .field{min-width:100%;}.export-actions{width:100%;}.export-actions .btn{flex:1;}}
+
+/* Admin tables and controls: clearer hierarchy, consistent tap targets, wider use of desktop space. */
+.wrap{width:min(1500px,calc(100% - 48px));max-width:none;margin:24px auto 40px;}
+.btn{min-height:42px;justify-content:center;padding:0 16px;font-weight:600;}
+.action-buttons .btn{min-height:40px;padding:0 14px;}
+.admin-filter .field input,.admin-filter .field select{min-height:44px;padding:10px 13px;}
+.card-header{padding:20px 24px;}
+@media(max-width:640px){.wrap{width:calc(100% - 24px);margin:14px auto 28px;}.card-header{padding:16px;}}

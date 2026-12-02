@@ -184,3 +184,20 @@
 a.pager-btn:hover{border-color:var(--ink);}
 .pager-btn.is-off{color:var(--ink3);opacity:.6;}
 .pager-info{font-size:14px;color:var(--ink3);}
+
+/* Balanced feature treatment when a filtered result set contains a single room. */
+.browse-list:has(.grid > .card:only-child) .grid{grid-template-columns:minmax(0,1fr);}
+.browse-list:has(.grid > .card:only-child) .card{display:grid;grid-template-columns:minmax(280px,38%) minmax(0,1fr);min-height:340px;}
+.browse-list:has(.grid > .card:only-child) .c-img{grid-column:1;grid-row:1;min-height:340px;height:100%;aspect-ratio:auto;}
+.browse-list:has(.grid > .card:only-child) .c-body{grid-column:2;grid-row:1;justify-content:center;padding:clamp(22px,3vw,40px);}
+.browse-list:has(.grid > .card:only-child) .c-name{font-size:clamp(20px,2vw,28px);}
+.browse-list:has(.grid > .card:only-child) .c-addr{font-size:14px;}
+.browse-list:has(.grid > .card:only-child) .c-desc{font-size:14px;-webkit-line-clamp:3;max-width:64ch;}
+.browse-list:has(.grid > .card:only-child) .c-price{font-size:26px;}
+.view-btn,.apply-btn{min-height:44px;padding:0 18px;font-size:14px;font-weight:650;}
+@media(max-width:720px){
+    .browse-list:has(.grid > .card:only-child) .card{grid-template-columns:1fr;min-height:0;}
+    .browse-list:has(.grid > .card:only-child) .c-img{grid-column:1;grid-row:auto;min-height:0;height:auto;aspect-ratio:16/9;}
+    .browse-list:has(.grid > .card:only-child) .c-body{grid-column:1;grid-row:auto;padding:16px;}
+    .browse-list:has(.grid > .card:only-child) .c-price{font-size:21px;}
+}

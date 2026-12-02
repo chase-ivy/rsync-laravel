@@ -156,7 +156,31 @@ class AdminFinanceMaintenanceTest extends TestCase
             ->assertSee(now()->format('Y-m-d'));
 
         // The tenant sees it too
-        $this->actingAs($juan)->get('/tenant/dashboard')->assertSee('badge-av', false);
+        $this->actingAs($juan)->get('/tenant/repairs')->assertSee('badge-av', false);
+    }
+
+    public function test_admin_can_filter_maintenance_by_status_and_search_tenant_room_or_issue(): void
+    {
+        $a = $this->user('alpha@example.com', 'tenant', 'Alpha Tenant');
+        $roomA = $this->rent($a);
+        $pending = MaintenanceRequest::create(['tenant_id' => $a->user_id, 'room_id' => $roomA->room_id, 'description' => 'Kitchen sink leak', 'status' => 'Pending']);
+
+        $b = $this->user('beta@example.com', 'tenant', 'Beta Tenant');
+        $roomB = $this->rent($b, 'Room B');
+        $completed = MaintenanceRequest::create(['tenant_id' => $b->user_id, 'room_id' => $roomB->room_id, 'description' => 'Broken window', 'status' => 'Completed']);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get('/admin/maintenance?status=Pending')
+            ->assertOk()->assertSee('Kitchen sink leak')->assertDontSee('Broken window');
+
+        $this->actingAs($admin)->get('/admin/maintenance?q=Beta')
+            ->assertOk()->assertSee('Beta Tenant')->assertSee('Broken window')->assertDontSee('Kitchen sink leak');
+
+        $this->actingAs($admin)->get('/admin/maintenance?q=Room%20B')
+            ->assertOk()->assertSee('Broken window')->assertDontSee('Kitchen sink leak');
+
+        $this->assertNotNull($pending->fresh());
+        $this->assertNotNull($completed->fresh());
     }
 
     public function test_maintenance_rules(): void

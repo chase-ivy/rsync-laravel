@@ -66,19 +66,27 @@ class PublicNavTest extends TestCase
         $this->assertStringContainsString('aria-current="page"', $this->tab($how, 'How it works'));
     }
 
-    public function test_tenant_sees_their_own_pages_and_an_account_menu(): void
+    public function test_tenant_sees_the_public_pages_and_an_account_menu_with_their_pages(): void
     {
         $html = $this->actingAs($this->user('t@gmail.com'))->get('/rooms')->getContent();
 
-        $dash = route('tenant.dashboard');
-        $this->assertStringContainsString('href="' . $dash . '#overview"', $this->tab($html, 'My room'));
-        $this->assertStringContainsString('href="' . $dash . '#payments"', $this->tab($html, 'Payments'));
-        $this->assertStringContainsString('href="' . $dash . '#maintenance"', $this->tab($html, 'Repairs'));
-        $this->assertNotNull($this->tab($html, 'Find a room'));
+        // The top bar stays the public one: the tenant's pages are in the left panel of the tenant area.
+        foreach (['Home', 'Find a room', 'How it works'] as $label) {
+            $this->assertNotNull($this->tab($html, $label), "tab $label");
+        }
+        foreach (['My room', 'Payment', 'Payment history', 'Maintenance request', 'Your repairs', 'Applications'] as $label) {
+            $this->assertNull($this->tab($html, $label), "no tab $label");
+        }
 
-        // Account menu: a button that opens a hidden menu with Applications, Account and Log out.
+        // Account menu: a button that opens a hidden menu with every tenant page, Account and Log out.
         $this->assertStringContainsString('<button type="button" class="pn-acct-btn" data-pn-toggle aria-expanded="false" aria-controls="pn-acct-menu">', $html);
-        $this->assertMatchesRegularExpression('~<div class="pn-pop" id="pn-acct-menu" hidden>.*' . preg_quote($dash . '#applications', '~') . '.*' . preg_quote(route('account'), '~') . '.*' . preg_quote(route('logout'), '~') . '.*Log out~s', $html);
+        $pages = [route('tenant.dashboard'), route('tenant.payments'), route('tenant.payment-history'), route('tenant.maintenance'), route('tenant.repairs'), route('tenant.applications')];
+        $pattern = '~<div class="pn-pop" id="pn-acct-menu" hidden>.*' . implode('.*', array_map(fn ($url) => preg_quote($url, '~'), $pages))
+            . '.*' . preg_quote(route('account'), '~') . '.*' . preg_quote(route('logout'), '~') . '.*Log out~s';
+        $this->assertMatchesRegularExpression($pattern, $html);
+        foreach (['My room', 'Payment', 'Payment history', 'Maintenance request', 'Your repairs', 'Applications'] as $label) {
+            $this->assertStringContainsString('>' . $label . '</a>', $html, "menu $label");
+        }
         $this->assertStringContainsString('Kobe B.', $html);
         $this->assertStringContainsString('Tenant · t@gmail.com', $html);
 
@@ -133,7 +141,7 @@ class PublicNavTest extends TestCase
         $this->assertMatchesRegularExpression('~<div class="pn-sheet-foot">\s*<a class="pn-btn pn-line" href="' . preg_quote(route('login'), '~') . '">Log in</a>\s*<a class="pn-btn pn-dark" href="' . preg_quote(route('register'), '~') . '">Sign up</a>~', $guest);
 
         $tenant = $this->actingAs($this->user('t@gmail.com'))->get('/')->getContent();
-        $this->assertMatchesRegularExpression('~<nav class="pn-tabs".*My room.*Payments.*Repairs.*Menu</button>~s', $tenant);
+        $this->assertMatchesRegularExpression('~<nav class="pn-tabs".*Home.*Find room.*Account.*Menu</button>~s', $tenant);
         $this->assertMatchesRegularExpression('~<div class="pn-sheet-foot">\s*<a class="pn-btn pn-line" href="' . preg_quote(route('logout'), '~') . '">~', $tenant);
     }
 }

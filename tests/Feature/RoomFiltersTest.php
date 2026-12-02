@@ -243,7 +243,7 @@ class RoomFiltersTest extends TestCase
 
         $all = $this->get('/rooms')->viewData('mapRooms');
         $this->assertEqualsCanonicalizing(['Pinned Solo', 'Pinned Twin'], $all->pluck('name')->all());
-        $this->assertSame(['id', 'name', 'price', 'price_label', 'rent', 'max', 'area', 'image', 'lat', 'lng'], array_keys($all->first()));
+        $this->assertSame(['id', 'name', 'price', 'price_label', 'rent', 'area', 'image', 'lat', 'lng'], array_keys($all->first()));
 
         $solo = $this->get('/?type=solo')->viewData('mapRooms');
         $this->assertSame(['Pinned Solo'], $solo->pluck('name')->all());

@@ -138,3 +138,9 @@ footer p{font-size:12px;color:rgba(255,255,255,.7);}
     .why-card{padding:14px;}
     footer{flex-direction:column;gap:6px;padding:20px;}
 }
+
+/* On the home page, let a lone room listing use the available row instead of leaving three empty tracks. */
+.home-top .browse-list:has(.grid > .card:only-child) .grid{grid-template-columns:minmax(0,1fr);}
+/* Keep the map hero calm and polished even when map tiles are unavailable. */
+.home-top--map .browse-map{background:radial-gradient(ellipse at 72% 28%,rgba(232,160,32,.16),transparent 34%),linear-gradient(135deg,#e8e5de 0%,#f4f3ef 48%,#e7eceb 100%);}
+.home-top--map #rooms-map{background:transparent;}

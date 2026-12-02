@@ -50,7 +50,30 @@
     <div class="card" id="users">
         <div class="card-header">
             <h2>Verify Users</h2>
+            <span class="card-sub">Search by name or email, or narrow by role.</span>
         </div>
+        <form class="admin-filter" method="GET" action="{{ route('admin.dashboard') }}#users">
+            <div class="field">
+                <label for="user_q">Search users</label>
+                <input id="user_q" type="search" name="user_q" value="{{ $userSearch }}" placeholder="Name or email">
+            </div>
+            <div class="field">
+                <label for="user_role">Role</label>
+                <select id="user_role" name="user_role">
+                    <option value="">All roles</option>
+                    <option value="tenant" @selected($userRole === 'tenant')>Tenant</option>
+                    <option value="landlord" @selected($userRole === 'landlord')>Landlord</option>
+                    <option value="sublessor" @selected($userRole === 'sublessor')>Sublessor</option>
+                </select>
+            </div>
+            <input type="hidden" name="payment_q" value="{{ $paymentSearch }}">
+            <input type="hidden" name="payment_status" value="{{ $paymentStatus }}">
+            @foreach ($transactionFilters as $filterName => $filterValue)
+                <input type="hidden" name="{{ $filterName }}" value="{{ $filterValue }}">
+            @endforeach
+            <button class="btn btn-dark" type="submit">Apply filters</button>
+            @if ($userSearch || $userRole)<a class="btn btn-ghost" href="{{ route('admin.dashboard') }}#users">Clear</a>@endif
+        </form>
         <div class="tbl-wrap">
             <table>
                 <thead>
@@ -108,8 +131,34 @@
     <!-- VERIFY PAYMENTS -->
     <div class="card" id="payments">
         <div class="card-header">
-            <h2>Verify Payments</h2>
+            <div>
+                <h2>Verify Payments</h2>
+                <span class="card-sub">{{ $payments->total() }} matching payment{{ $payments->total() === 1 ? '' : 's' }}</span>
+            </div>
         </div>
+        <form class="admin-filter" method="GET" action="{{ route('admin.dashboard') }}#payments">
+            <div class="field">
+                <label for="payment_q">Search tenant</label>
+                <input id="payment_q" type="search" name="payment_q" value="{{ $paymentSearch }}" placeholder="Name or email">
+            </div>
+            <div class="field">
+                <label for="payment_status">Status</label>
+                <select id="payment_status" name="payment_status">
+                    <option value="">All statuses</option>
+                    <option value="Pending" @selected($paymentStatus === 'Pending')>Pending</option>
+                    <option value="Verified" @selected($paymentStatus === 'Verified')>Verified</option>
+                </select>
+            </div>
+            <input type="hidden" name="user_q" value="{{ $userSearch }}">
+            <input type="hidden" name="user_role" value="{{ $userRole }}">
+            @foreach ($transactionFilters as $filterName => $filterValue)
+                <input type="hidden" name="{{ $filterName }}" value="{{ $filterValue }}">
+            @endforeach
+            <button class="btn btn-dark" type="submit">Apply filters</button>
+            @if ($paymentSearch || $paymentStatus)
+                <a class="btn btn-ghost" href="{{ route('admin.dashboard', request()->except(['payment_q', 'payment_status', 'payments_page', 'users_page', 'transactions_page'])) }}#payments">Clear</a>
+            @endif
+        </form>
         <div class="tbl-wrap">
             <table>
                 <thead>
@@ -139,13 +188,52 @@
                 </tbody>
             </table>
         </div>
+        {{ $payments->links('partials.pagination') }}
     </div>
 
     <!-- TRANSACTIONS -->
     <div class="card" id="transactions">
         <div class="card-header">
-            <h2>Transaction Monitoring</h2>
+            <div>
+                <h2>Transaction Monitoring</h2>
+                <span class="card-sub">{{ $transactions->total() }} matching transaction{{ $transactions->total() === 1 ? '' : 's' }} in full history</span>
+            </div>
+            <div class="export-actions">
+                <a class="btn btn-ghost" href="{{ route('admin.transactions.print', $transactionFilters) }}" target="_blank" rel="noopener">Print filtered report</a>
+                <a class="btn btn-ghost" href="{{ route('admin.transactions.export.pdf', $transactionFilters) }}">Download PDF</a>
+                <a class="btn btn-dark" href="{{ route('admin.transactions.export.csv', $transactionFilters) }}">Download CSV</a>
+            </div>
         </div>
+        <form class="admin-filter" method="GET" action="{{ route('admin.dashboard') }}#transactions">
+            <div class="field">
+                <label for="transaction_q">Search transactions</label>
+                <input id="transaction_q" type="search" name="transaction_q" value="{{ $transactionFilters['transaction_q'] }}" placeholder="ID or type">
+            </div>
+            <div class="field">
+                <label for="transaction_status">Status</label>
+                <select id="transaction_status" name="transaction_status">
+                    <option value="">All statuses</option>
+                    <option value="Pending" @selected($transactionFilters['transaction_status'] === 'Pending')>Pending</option>
+                    <option value="Completed" @selected($transactionFilters['transaction_status'] === 'Completed')>Completed</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="transaction_from">From date</label>
+                <input id="transaction_from" type="date" name="transaction_from" value="{{ $transactionFilters['transaction_from'] }}">
+            </div>
+            <div class="field">
+                <label for="transaction_to">To date</label>
+                <input id="transaction_to" type="date" name="transaction_to" value="{{ $transactionFilters['transaction_to'] }}">
+            </div>
+            <input type="hidden" name="user_q" value="{{ $userSearch }}">
+            <input type="hidden" name="user_role" value="{{ $userRole }}">
+            <input type="hidden" name="payment_q" value="{{ $paymentSearch }}">
+            <input type="hidden" name="payment_status" value="{{ $paymentStatus }}">
+            <button class="btn btn-dark" type="submit">Apply filters</button>
+            @if ($transactionFilters['transaction_q'] || $transactionFilters['transaction_status'] || $transactionFilters['transaction_from'] || $transactionFilters['transaction_to'])
+                <a class="btn btn-ghost" href="{{ route('admin.dashboard', request()->except(['transaction_q', 'transaction_status', 'transaction_from', 'transaction_to', 'transactions_page', 'users_page', 'payments_page'])) }}#transactions">Clear</a>
+            @endif
+        </form>
         <div class="tbl-wrap">
             <table>
                 <thead>
@@ -166,6 +254,7 @@
                 </tbody>
             </table>
         </div>
+        {{ $transactions->links('partials.pagination') }}
     </div>
 </div>
 @endsection

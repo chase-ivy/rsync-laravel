@@ -49,8 +49,6 @@ class RoomApplication extends Model
 
     public const VIEWING_CONFIRMED = 'confirmed';
 
-    public const MAX_PEOPLE = 10;
-
     public const NOTE_MAX = 500;
 
     /** A viewing can be asked for up to this many days ahead. */
@@ -63,7 +61,6 @@ class RoomApplication extends Model
         'applied_at',
         'move_in_date',
         'stay_length',
-        'people_count',
         'contact_pref',
         'note',
         'viewing_at',
@@ -78,7 +75,6 @@ class RoomApplication extends Model
             'room_id' => 'integer',
             'applied_at' => 'datetime',
             'move_in_date' => 'date',
-            'people_count' => 'integer',
             'viewing_at' => 'datetime',
         ];
     }
@@ -170,8 +166,4 @@ class RoomApplication extends Model
         return $this->contact_pref ? (self::CONTACT_PREFS[$this->contact_pref] ?? null) : null;
     }
 
-    public function peopleWords(): ?string
-    {
-        return $this->people_count ? $this->people_count . ' ' . ($this->people_count === 1 ? 'person' : 'people') : null;
-    }
 }

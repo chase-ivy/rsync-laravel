@@ -3,6 +3,11 @@
 @section('title', 'Applicants · RSYNC')
 
 @push('head')
+@vite('resources/css/landlord-shell.css')
+@vite('resources/js/landlord-shell.js')
+@endpush
+
+@push('head')
 @vite('resources/css/chat.css')
 @endpush
 
@@ -20,7 +25,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
 @endsection
 
 @section('content')
-@include('partials.public-nav', ['skipTo' => 'main'])
+@include('landlord.partials.sidebar')
 @include('partials.verify-banner')
 
 <main id="main" class="wrap" tabindex="-1">
@@ -46,7 +51,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
                 $c = $v['contact'];
                 $d = $v['details'];
                 $chip = ['Pending' => 'badge-wait', 'Verified' => 'badge-av', 'Rejected' => 'badge-oc', 'Cancelled' => 'badge-off'][$v['status']] ?? 'badge-wait';
-                $plans = $d ? array_filter([$d['move_in_words'] ? 'Move in ' . $d['move_in_words'] : null, $d['stay_words'], $d['people_words']]) : [];
+                $plans = $d ? array_filter([$d['move_in_words'] ? 'Move in ' . $d['move_in_words'] : null, $d['stay_words']]) : [];
             @endphp
             <tr id="app-{{ $v['application_id'] }}" data-application="{{ $v['application_id'] }}">
                 <td>

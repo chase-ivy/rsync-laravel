@@ -10,7 +10,7 @@ use App\Models\RoomApplication;
  *
  * - Always: name, initials, age, applied date, status.
  * - Only while the application is Waiting (Pending) or Verified: phone, email, Facebook, the valid ID link,
- *   the tenant's answers (move-in, stay, people, best way, note) and the viewing request.
+ *   the tenant's answers (move-in, stay, best way, note) and the viewing request.
  * - Rejected / Cancelled: none of that, plus a sentence saying why it is hidden.
  * - Messages ("Message" button, unread badge): only counted while open (MessageThread has the rules).
  * Never: birthday (only the age), emergency contact, the ID file itself (only the protected link).
@@ -71,7 +71,6 @@ class ApplicantView
             'move_in' => $a->move_in_date?->format('Y-m-d'),
             'move_in_words' => $a->move_in_date?->format('M j, Y'),
             'stay_words' => $a->stayWords(),
-            'people_words' => $a->peopleWords(),
             'note' => $a->note !== null && trim($a->note) !== '' ? $a->note : null,
         ];
 

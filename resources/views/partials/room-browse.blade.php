@@ -21,8 +21,10 @@
     data-can-apply="{{ $canApply ? '1' : '0' }}"
     data-apply-url="{{ route('rooms.apply') }}"
     data-login-url="{{ route('login') }}"
-    data-dashboard-url="{{ route('tenant.dashboard') }}"
-    data-room-url="{{ url('rooms') }}">
+    data-applications-url="{{ route('tenant.applications') }}"
+    data-room-url="{{ url('rooms') }}"
+    data-availability-url="{{ route('rooms.availability') }}"
+    data-availability-signature="{{ \App\Support\RoomFilters::listedAvailabilitySignature() }}">
 
     <div class="browse-head">
         <div class="browse-sum">

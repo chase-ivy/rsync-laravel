@@ -115,13 +115,21 @@ class LandlordTenantController extends Controller
 
         $owner = $request->user();
 
-        // The transaction answers with an error, or with the new contract.
+        // Lock the tenant before the room. Any flow that creates an active tenancy uses this same
+        // order, so two landlords cannot assign this account to different rooms at the same time.
         $result = DB::transaction(function () use ($room, $tenant, $start, $end, $owner, $applied) {
-            $room = Room::whereKey($room->room_id)->lockForUpdate()->first();   // two clicks at once can't overfill the room
-            $current = $room->tenancies()->where('status', 'Active')->count();
+            $tenant = User::whereKey($tenant->user_id)->lockForUpdate()->first();
+            if (! $tenant || $tenant->role !== 'tenant') {
+                return $this->error('Tenant not found');
+            }
 
-            // Same checks and messages as before, in the same order.
-            if ($current >= $room->max_occupants) {
+            $room = Room::whereKey($room->room_id)->lockForUpdate()->first();
+            if (! $room) {
+                return $this->error('Room not found');
+            }
+            $current = $room->activeTenancies()->count();
+
+            if ($current >= max(1, (int) $room->max_occupants)) {
                 return $this->error("Room is full ({$current}/{$room->max_occupants} slots)");
             }
             if ($start === '' || $end === '') {
@@ -134,16 +142,24 @@ class LandlordTenantController extends Controller
                 return $this->error('End date must be after start date.');
             }
 
-            // Business rule: a tenant rents one room at a time (checked after the old checks, inside the lock).
+            // This check is serialized by the user-row lock across different room locks.
             if ($existing = $tenant->activeTenancy()) {
-                $where = $existing->room_id === $room->room_id ? 'this room' : ($existing->room?->room_name ?? 'another room');
+                $where = (int) $existing->room_id === (int) $room->room_id ? 'this room' : ($existing->room?->room_name ?? 'another room');
                 return $this->error("{$tenant->name} already has a room ({$where}). Remove them there first.");
             }
 
-            // The contract keeps its own copy of today's rent and the landlord's terms,
-            // so changing the room price or the template later doesn't change this contract.
-            // Rent: the room price for "per person" rooms; for "whole room" prices, the price split
-            // by the room's capacity (see Room::perPersonRent()), so it stays the same when roommates come or go.
+            // Re-check that this verified application still belongs to the locked tenant and room.
+            $applicationStillVerified = RoomApplication::whereKey($applied)
+                ->where('room_id', $room->room_id)
+                ->where('user_id', $tenant->user_id)
+                ->where('status', 'Verified')
+                ->exists();
+            if (! $applicationStillVerified) {
+                return $this->error('Only people who applied to this room and were verified can be added.');
+            }
+
+            // The contract keeps today's rent and the landlord's terms as a snapshot. For whole-room
+            // pricing, the tenant's share is based on capacity so it stays stable as roommates change.
             $tenancy = Tenancy::create([
                 'user_id' => $tenant->user_id,
                 'room_id' => $room->room_id,

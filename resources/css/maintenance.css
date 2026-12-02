@@ -38,8 +38,12 @@
 #replyDialog .hint{font-size:13.5px;color:var(--ink3);margin-top:6px;}
 #replyDialog .dlg-f{justify-content:flex-end;}
 
-@media (max-width:1000px){
+@media (max-width:1300px){
+    /* The landlord sidebar narrows the working area on laptops; keep repair actions full-width and readable. */
     .rq-act{grid-template-columns:1fr;}
+}
+@media (max-width:1100px){
+    .board{grid-template-columns:1fr;}
 }
 @media (max-width:900px){
     .wrap{width:calc(100% - 32px);padding:18px 0 28px;}

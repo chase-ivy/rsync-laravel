@@ -60,12 +60,13 @@
 #info_body .hint{font-size:14px;color:var(--ink2);}
 .dlg-t .btn{flex:none;}
 
-@media (min-width:1101px){
-    /* Same column widths in every block, so Stay / Rent / Contract line up down the page. */
-    .tg-row{grid-template-columns:minmax(0,1fr) 230px 180px 150px 300px;}
+@media (min-width:1301px){
+    /* Flexible columns: keep the contact and action areas readable without crushing tenant names. */
+    .tg-row{grid-template-columns:minmax(150px,1.2fr) minmax(110px,.9fr) minmax(110px,.8fr) minmax(110px,.8fr) minmax(210px,1.3fr);}
 }
-@media (max-width:1100px){
-    .tg-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);}
+@media (max-width:1300px){
+    /* At laptop/tablet widths, put the tenant identity on its own line and share the remaining row evenly. */
+    .tg-row{grid-template-columns:repeat(3,minmax(0,1fr));}
     .tg-row .tg-who{grid-column:1/-1;}
     .tg-row .tg-act{grid-column:1/-1;justify-content:flex-start;}
 }

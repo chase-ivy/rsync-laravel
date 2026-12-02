@@ -52,7 +52,7 @@ class ApplicationViewingTest extends TestCase
     private function answers(array $overrides = []): array
     {
         return array_merge([
-            'move_in_date' => '2026-12-01', 'stay_length' => 'school_year', 'people_count' => '1', 'contact_pref' => 'text',
+            'move_in_date' => '2026-12-01', 'stay_length' => 'school_year', 'contact_pref' => 'text',
             'note' => '2nd year nursing student at SLU.', 'viewing_date' => '2026-11-28', 'viewing_time' => '10:00',
         ], $overrides);
     }
@@ -78,7 +78,6 @@ class ApplicationViewingTest extends TestCase
         $this->assertSame('Pending', $a->status);
         $this->assertSame('2026-12-01', $a->move_in_date->toDateString());
         $this->assertSame('school_year', $a->stay_length);
-        $this->assertSame(1, $a->people_count);
         $this->assertSame('text', $a->contact_pref);
         $this->assertSame('2nd year nursing student at SLU.', $a->note);
         $this->assertSame('2026-11-28 10:00', $a->viewing_at->format('Y-m-d H:i'));
@@ -89,6 +88,22 @@ class ApplicationViewingTest extends TestCase
             && $ch === ['database'] && str_contains($n->sentence(), 'Kenneth Dela Cruz applied for Pine Loft 2') && str_contains($n->sentence(), 'Sat, Nov 28 · 10:00 AM'));
         Notification::assertSentTo($landlord, ApplicationNotice::class, fn (ApplicationNotice $n, array $ch) => $ch === ['mail']);   // after the response
         Notification::assertNotSentTo($tenant, ApplicationNotice::class);
+    }
+
+    public function test_applications_represent_one_person_and_recheck_live_room_capacity(): void
+    {
+        $room = $this->room($this->user('l@gmail.com', 'landlord'), 'Small room', 1);
+        $tenant = $this->user('k@gmail.com');
+
+        $this->actingAs($tenant)->post('/rooms/apply', ['room_id' => $room->room_id, 'people_count' => 2])
+            ->assertExactJson(['status' => 'error', 'message' => 'Each person who will live in the room must apply using their own RSYNC account.']);
+        $this->assertSame(0, RoomApplication::count());
+
+        Tenancy::create(['user_id' => $this->user('occupant@gmail.com')->user_id, 'room_id' => $room->room_id,
+            'start_date' => '2026-11-01', 'end_date' => '2027-05-01', 'status' => 'Active']);
+        $this->actingAs($tenant)->post('/rooms/apply', ['room_id' => $room->room_id])
+            ->assertExactJson(['status' => 'error', 'message' => 'This room has just been filled. Please choose another room.']);
+        $this->assertSame(0, RoomApplication::count());
     }
 
     public function test_apply_without_answers_still_works(): void
@@ -102,6 +117,16 @@ class ApplicationViewingTest extends TestCase
         $this->assertNull($a->viewing_status);
     }
 
+    public function test_availability_fingerprint_changes_when_a_room_fills(): void
+    {
+        $room = $this->room($this->user('l@gmail.com', 'landlord'), 'Solo', 1);
+        $before = $this->getJson(route('rooms.availability'))->assertOk()->json('signature');
+        Tenancy::create(['user_id' => $this->user('t@gmail.com')->user_id, 'room_id' => $room->room_id,
+            'start_date' => '2026-11-01', 'end_date' => '2027-05-01', 'status' => 'Active']);
+        $after = $this->getJson(route('rooms.availability'))->assertOk()->json('signature');
+        $this->assertNotSame($before, $after);
+    }
+
     public function test_apply_checks_every_answer_with_plain_messages(): void
     {
         $room = $this->room($this->user('l@gmail.com', 'landlord'), 'Small room', 2);
@@ -111,8 +136,6 @@ class ApplicationViewingTest extends TestCase
             [['move_in_date' => '2026-02-30'], 'move_in_date', 'Please choose a real move-in date.'],
             [['move_in_date' => '2028-01-01'], 'move_in_date', 'Please choose a move-in date within the next year.'],
             [['stay_length' => 'forever'], 'stay_length', 'Please choose how long you will stay.'],
-            [['people_count' => '3'], 'people_count', 'This room is for up to 2 people.'],
-            [['people_count' => '0'], 'people_count', 'Please enter how many people will live in the room, including you.'],
             [['contact_pref' => 'telegram'], 'contact_pref', 'Please choose the best way to reach you.'],
             [['note' => str_repeat('a', 501)], 'note', 'Please keep your note to 500 characters or fewer.'],
             [['viewing_time' => ''], 'viewing', 'Please choose a time too, or leave the day empty.'],
@@ -173,6 +196,7 @@ class ApplicationViewingTest extends TestCase
             ->assertSee('href="' . route('account') . '"', false)
             ->assertSee("Don't write ID numbers here.", false)
             ->assertSee('name="viewing_date"', false)
+            ->assertDontSee('name="people_count"', false)
             ->assertSee('value="messenger"', false)   // Messenger only with a Facebook link
             ->assertDontSee('Your valid ID (the landlord can open it)')
             ->assertDontSee("confirm('Apply", false);
@@ -226,7 +250,7 @@ class ApplicationViewingTest extends TestCase
         $landlord = $this->user('l@gmail.com', 'landlord');
         $room = $this->room($landlord);
         $tenant = $this->user('k@gmail.com', 'tenant', 'Kenneth Dela Cruz', ['social_media_url' => 'https://facebook.com/kenneth.dc', 'valid_id' => 'id.jpg', 'emergency_contact_number' => '09998887777']);
-        $this->app($tenant, $room, 'Pending', ['move_in_date' => '2026-12-01', 'stay_length' => 'school_year', 'people_count' => 1, 'contact_pref' => 'text', 'note' => 'I don\'t smoke.',
+        $this->app($tenant, $room, 'Pending', ['move_in_date' => '2026-12-01', 'stay_length' => 'school_year', 'contact_pref' => 'text', 'note' => 'I don\'t smoke.',
             'viewing_at' => '2026-11-28 10:00:00', 'viewing_status' => 'requested', 'viewing_proposed_by' => 'tenant']);
 
         $res = $this->list($landlord, $room)->assertOk()
@@ -241,7 +265,6 @@ class ApplicationViewingTest extends TestCase
             ->assertJsonPath('0.contact.valid_id_url', route('account.valid-id.show', $tenant->user_id))
             ->assertJsonPath('0.contact.pref', 'text')
             ->assertJsonPath('0.details.stay_words', '1 school year')
-            ->assertJsonPath('0.details.people_words', '1 person')
             ->assertJsonPath('0.viewing.words', 'Sat, Nov 28 · 10:00 AM')
             ->assertJsonPath('0.viewing.needs_answer', true);
         $card = $res->json('0.card');
@@ -261,7 +284,7 @@ class ApplicationViewingTest extends TestCase
             ->assertSee('Facebook profile')
             ->assertSee('Prefers text')
             ->assertSee('I don&#039;t smoke.', false)
-            ->assertSee('Move in Dec 1, 2026 · 1 school year · 1 person')
+            ->assertSee('Move in Dec 1, 2026 · 1 school year')
             ->assertSee('Sat, Nov 28 · 10:00 AM')
             ->assertSee('Asked by Kenneth');
     }
@@ -372,9 +395,9 @@ class ApplicationViewingTest extends TestCase
         $tenant = $this->user('k@gmail.com', 'tenant', 'Kenneth');
         $app = $this->app($tenant, $room);
 
-        $this->actingAs($tenant)->get('/tenant/dashboard')->assertSee('Cancel application')->assertSee('data-cancel-form', false);
+        $this->actingAs($tenant)->get('/tenant/applications')->assertSee('Cancel application')->assertSee('data-cancel-form', false);
         $this->actingAs($tenant)->post(route('tenant.applications.cancel', $app->application_id))
-            ->assertRedirect(route('tenant.dashboard') . '#applications')
+            ->assertRedirect(route('tenant.applications'))
             ->assertSessionHas('msg', 'Your application for Pine Loft 2 was cancelled. The landlord can no longer see your contact details for it.');
 
         $this->assertSame('Cancelled', $app->fresh()->status);
@@ -386,7 +409,7 @@ class ApplicationViewingTest extends TestCase
         $this->actingAs($landlord)->post('/landlord/applications/verify', ['application_id' => $app->application_id, 'room_id' => $room->room_id])
             ->assertExactJson(['status' => 'error', 'message' => 'The tenant cancelled this application.']);
         $this->actingAs($landlord)->get('/landlord/dashboard')->assertSee('0 applicants waiting');
-        $this->actingAs($tenant)->get('/tenant/dashboard')->assertSee('You cancelled this application.')->assertDontSee('data-cancel-form', false);
+        $this->actingAs($tenant)->get('/tenant/applications')->assertSee('You cancelled this application.')->assertDontSee('data-cancel-form', false);
     }
 
     public function test_tenant_can_apply_again_after_cancelling(): void
@@ -430,11 +453,11 @@ class ApplicationViewingTest extends TestCase
         $this->assertSame('confirmed', $app->fresh()->viewing_status);
         Notification::assertSentTo($tenant, ApplicationNotice::class, fn (ApplicationNotice $n, array $ch) => $n->kind === ApplicationNotice::VIEWING_CONFIRMED && $ch === ['database']
             && $n->sentence() === 'Mang Jose confirmed the viewing of Pine Loft 2 on Sat, Nov 28 · 10:00 AM. Place: 33 Pinsao Rd, Baguio.'
-            && $n->url() === route('tenant.dashboard') . '#applications');
+            && $n->url() === route('tenant.applications'));
 
         $this->actingAs($landlord)->post('/landlord/applications/viewing/confirm', ['application_id' => $app->application_id])
             ->assertExactJson(['status' => 'error', 'message' => 'This viewing time is already confirmed.']);
-        $this->actingAs($tenant)->get('/tenant/dashboard')->assertSee('Viewing set: Sat, Nov 28 · 10:00 AM')->assertSee('33 Pinsao Rd, Baguio');
+        $this->actingAs($tenant)->get('/tenant/applications')->assertSee('Viewing set: Sat, Nov 28 · 10:00 AM')->assertSee('33 Pinsao Rd, Baguio');
     }
 
     public function test_landlord_picks_another_time_and_the_tenant_accepts_it(): void
@@ -457,7 +480,7 @@ class ApplicationViewingTest extends TestCase
         // The landlord can't confirm their own suggestion; the tenant sees it and can accept it.
         $this->actingAs($landlord)->post('/landlord/applications/viewing/confirm', ['application_id' => $app->application_id])
             ->assertExactJson(['status' => 'error', 'message' => 'You suggested this time. The tenant needs to confirm it.']);
-        $this->actingAs($tenant)->get('/tenant/dashboard')->assertSee('The landlord suggests: Fri, Nov 27 · 4:00 PM')->assertSee('Accept this time');
+        $this->actingAs($tenant)->get('/tenant/applications')->assertSee('The landlord suggests: Fri, Nov 27 · 4:00 PM')->assertSee('Accept this time');
 
         $this->actingAs($tenant)->post(route('tenant.applications.viewing.accept', $app->application_id))
             ->assertSessionHas('msg', 'Viewing confirmed: Fri, Nov 27 · 4:00 PM. The landlord was told.');
@@ -655,7 +678,7 @@ class ApplicationViewingTest extends TestCase
 
         $this->actingAs($tenant)->get('/tenant/dashboard')
             ->assertSee('Your application for Pine Loft 2 was verified')
-            ->assertSee('href="' . route('tenant.dashboard') . '#applications"', false);
+            ->assertSee('href="' . route('tenant.applications') . '"', false);
     }
 
     /** QA: list values (field[]=...) in the new forms get a plain error, never a server error. */

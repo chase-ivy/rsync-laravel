@@ -1,7 +1,7 @@
 // "Apply" for a room: room lists (cards and map pop-ups) and the room page.
 // Opens the Apply window (partials/apply-dialog): the tenant's answers, an optional day and time to see the room,
 // and exactly which of their details the landlord will see. The server answers {status, message, errors?}.
-// `page` holds data-apply-url and data-dashboard-url: the room list keeps them on its own section
+// `page` holds data-apply-url and data-applications-url: the room list keeps them on its own section
 // (partials/room-browse), the room page on <body>.
 
 const dlg = document.querySelector('[data-apply-dialog]');
@@ -16,7 +16,6 @@ const $$ = (sel, root = dlg) => [...root.querySelectorAll(sel)];
 const FIELDS = {
     move_in_date: ['#ad_move_err', '#ad_move'],
     stay_length: ['#ad_stay_err', '#ad_stay'],
-    people_count: ['#ad_people_err', '#ad_people'],
     contact_pref: ['#ad_pref_err', 'input[name=contact_pref]'],
     viewing: ['#ad_view_err', '#ad_vdate'],
     note: ['#ad_note_err', '#ad_note'],
@@ -58,11 +57,6 @@ function check() {
 
     if (!$('#ad_stay').value) errors.stay_length = 'Please choose how long you will stay.';
 
-    const people = Number($('#ad_people').value);
-    const max = Number($('#ad_people').max) || 10;
-    if (!Number.isInteger(people) || people < 1) errors.people_count = 'Please enter how many people will live in the room, including you.';
-    else if (people > max) errors.people_count = max === 1 ? 'This room is for 1 person only.' : `This room is for up to ${max} people.`;
-
     if (!$('input[name=contact_pref]:checked')) errors.contact_pref = 'Please choose the best way to reach you.';
 
     const day = $('#ad_vdate').value;
@@ -92,11 +86,9 @@ function showTopError(message) {
     top.focus();
 }
 
-function resetForm(roomId, roomName, max) {
+function resetForm(roomId, roomName) {
     form.reset();
     $('[data-ad-room]').value = roomId;
-    $('#ad_people').value = 1;
-    $('#ad_people').max = String(Math.max(1, Math.min(10, Number(max) || 10)));
     $('[data-ad-count]').textContent = `0 / ${$('#ad_note').maxLength}`;
     clearErrors();
     $('[data-ad-body]').hidden = false;
@@ -122,15 +114,6 @@ if (dlg) {
 }
 
 if (form) {
-    // People: − / +
-    $$('[data-ad-step]').forEach(btn => btn.addEventListener('click', () => {
-        const input = $('#ad_people');
-        const max = Number(input.max) || 10;
-        const now = parseInt(input.value, 10);
-        input.value = Math.min(max, Math.max(1, (Number.isNaN(now) ? 1 : now) + Number(btn.dataset.adStep)));
-        if (input.getAttribute('aria-invalid')) setError('people_count', '');
-    }));
-
     // Characters left in the note.
     $('#ad_note').addEventListener('input', () => {
         $('[data-ad-count]').textContent = `${$('#ad_note').value.length} / ${$('#ad_note').maxLength}`;
@@ -191,9 +174,9 @@ function success() {
     $('[data-ad-done-foot]').hidden = false;
     $('[data-ad-done-text]').textContent = `${current.name} now shows in your applications. The landlord can see your details and will contact you. We will email you when they answer.`;
     const go = $('[data-ad-go]');
-    if (current.page.dashboardUrl) go.href = current.page.dashboardUrl + '#applications';
+    if (current.page.applicationsUrl) go.href = current.page.applicationsUrl;
     done.focus();
-    // Then the dashboard, after a moment to read (people who prefer less motion get a button only).
+    // Then the applications page, after a moment to read (people who prefer less motion get a button only).
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     $('[data-ad-going]').hidden = calm;
     if (!calm) setTimeout(() => { window.location.href = go.href; }, 2500);
@@ -203,7 +186,7 @@ function success() {
  * Opens the Apply window for a room. Kept under its old name (the room list and the room page call it).
  * Without the window (not a tenant, or an old page) it falls back to a plain message.
  */
-export function submitApplication(roomId, roomName, page = document.body.dataset, max = null) {
+export function submitApplication(roomId, roomName, page = document.body.dataset) {
     if (!dlg) {
         window.alert('Please log in as a tenant to apply for a room.');
         return;
@@ -211,7 +194,7 @@ export function submitApplication(roomId, roomName, page = document.body.dataset
     opener = document.activeElement;
     current = { page, name: roomName || 'This room' };
     $('[data-ad-title]').textContent = 'Apply for ' + (roomName || 'this room');
-    if (form) resetForm(roomId, roomName, max);
+    if (form) resetForm(roomId, roomName);
     dlg.showModal();
     (form ? $('#ad_move') : $('[data-ad-close]'))?.focus();
 }

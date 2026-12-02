@@ -12,8 +12,8 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * Round 2: the Notices bell in the top bar (landlords and sublessors), after the account button.
- * The page only counts unread notices; the list comes from GET /notices when the bell opens.
+ * The Notices bell is in the landlord dashboard sidebar and in the public top bar.
+ * Pages only count unread notices; the list comes from GET /notices when the bell opens.
  */
 class NoticeBellTest extends TestCase
 {
@@ -40,7 +40,7 @@ class NoticeBellTest extends TestCase
         return $id;
     }
 
-    public function test_bell_with_count_after_the_account_button_for_landlords_and_sublessors(): void
+    public function test_bell_with_count_on_landlord_pages_and_public_navigation(): void
     {
         $l = $this->user('l@gmail.com');
         $this->notice($l, 'One');
@@ -49,9 +49,15 @@ class NoticeBellTest extends TestCase
         $this->notice($l, 'Old', read: true);
 
         foreach (['/landlord/dashboard', '/landlord/tenants', '/landlord/maintenance', '/landlord/applicants', '/'] as $url) {
-            $this->actingAs($l)->get($url)->assertOk()
-                ->assertSeeInOrder(['class="pn-acct"', 'class="pn-bell"', 'class="pn-phone-ava"'], false)
-                ->assertSee('aria-label="Notices, 3 new"', false)
+            $page = $this->actingAs($l)->get($url)->assertOk();
+            if ($url === '/') {
+                $page->assertSeeInOrder(['class="pn-acct"', 'class="pn-bell"', 'class="pn-phone-ava"'], false);
+            } else {
+                $page->assertSeeInOrder(['id="landlord-sidebar"', 'class="pn-bell"'], false)
+                    ->assertSee('href="' . route('landlord.dashboard') . '"', false)
+                    ->assertSee('href="' . route('landlord.applicants') . '"', false);
+            }
+            $page->assertSee('aria-label="Notices, 3 new"', false)
                 ->assertSee('aria-expanded="false" aria-controls="pn-notices"', false)
                 ->assertSee('<span class="pn-badge" data-nt-badge aria-hidden="true">3</span>', false);
         }

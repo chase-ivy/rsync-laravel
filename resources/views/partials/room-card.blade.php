@@ -31,7 +31,7 @@
             <div class="c-actions">
                 <a href="{{ $url }}" class="view-btn">View</a>
                 @if ($withApply)
-                    <button type="button" class="view-btn apply-btn" data-apply="{{ $r->room_id }}" data-name="{{ $r->room_name }}" data-max="{{ (int) $r->max_occupants }}">Apply</button>
+                    <button type="button" class="view-btn apply-btn" data-apply="{{ $r->room_id }}" data-name="{{ $r->room_name }}">Apply</button>
                 @endif
             </div>
         </div>

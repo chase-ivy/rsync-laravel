@@ -1,0 +1,41 @@
+/* Shared left navigation for landlord pages. The tenant panel remains separate. */
+body:has(.ld-sidebar){padding-left:264px;}
+.ld-skip{position:absolute;left:-9999px;top:8px;z-index:2000;background:#fff;padding:10px 14px;border-radius:8px;}
+.ld-skip:focus{left:12px;}
+.ld-sidebar{position:fixed;inset:0 auto 0 0;width:264px;z-index:1100;display:flex;flex-direction:column;padding:20px 16px 14px;background:#faf9f6;border-right:1px solid rgba(0,0,0,.12);color:#0a0a0f;}
+.ld-brand-row{display:flex;align-items:center;justify-content:space-between;padding:2px 10px 25px;}
+.ld-brand{font-family:'Syne',sans-serif;font-size:22px;letter-spacing:3px;font-weight:800;}
+.ld-brand span{color:#e8a020;}
+.ld-close{display:none;width:40px;height:40px;border:1px solid rgba(0,0,0,.15);border-radius:10px;background:#fff;font-size:22px;}
+.ld-side-label{padding:7px 12px;color:#777580;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;}
+.ld-links{display:grid;gap:5px;}
+.ld-links a,.ld-account-links>a{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:11px;color:#454451;font-weight:600;transition:background .15s,color .15s;}
+.ld-links a i,.ld-account-links>a i{font-size:20px;}
+.ld-links a:hover,.ld-account-links>a:hover{background:#efede7;color:#0a0a0f;}
+.ld-links a[aria-current="page"]{background:#121118;color:#fff;}
+.ld-more-label{margin-top:18px;}
+.ld-side-bottom{margin-top:auto;padding-top:16px;border-top:1px solid rgba(0,0,0,.12);}
+.ld-user{display:flex;align-items:center;gap:10px;padding:0 8px 14px;min-width:0;}
+.ld-user>span{display:grid;min-width:0;}
+.ld-user strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;}
+.ld-user small{color:#6e6c79;font-size:12px;}
+.ld-account-links{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px;}
+.ld-account-links>a{font-size:13px;gap:7px;padding:0 8px;}
+.ld-account-links .pn-nt{position:relative;}
+.ld-account-links .pn-bell{width:42px;height:42px;border:1px solid rgba(0,0,0,.14);border-radius:12px;background:#fff;color:#282732;}
+.ld-account-links .nt-pop{left:auto;right:0;bottom:52px;top:auto;}
+.ld-mobilebar,.ld-scrim{display:none;}
+@media(max-width:900px){
+    body:has(.ld-sidebar){padding-left:0;}
+    .ld-sidebar{width:min(300px,88vw);transform:translateX(-105%);transition:transform .2s ease;box-shadow:0 12px 35px rgba(0,0,0,.14);}
+    .ld-sidebar.is-open{transform:translateX(0);}
+    .ld-close{display:inline-grid;place-items:center;}
+    .ld-mobilebar{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:14px;height:58px;padding:0 16px;background:#faf9f6;border-bottom:1px solid rgba(0,0,0,.12);font-weight:700;}
+    .ld-open{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 12px;border:1px solid rgba(0,0,0,.16);border-radius:10px;background:#fff;font-weight:700;}
+    .ld-open i{font-size:19px;}
+    .ld-scrim{position:fixed;inset:0;z-index:1050;background:rgba(12,12,18,.4);}
+    .ld-scrim.is-open{display:block;}
+    .ld-account-links .nt-pop{position:fixed;left:10px;right:10px;bottom:10px;top:10px;width:auto;max-height:none;}
+}
+@media(prefers-reduced-motion:reduce){.ld-sidebar{transition:none;}}
+@media(min-width:901px){.ld-account-links>a{justify-content:center;padding-inline:6px;font-size:12.5px;gap:5px;}}

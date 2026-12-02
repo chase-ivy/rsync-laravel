@@ -24,9 +24,28 @@
     <!-- A. MAINTENANCE REQUESTS -->
     <div class="card" id="requests">
         <div class="card-header">
-            <h2>Maintenance Requests</h2>
-            <span class="card-sub">All rooms · tenants send these from their dashboard</span>
+            <div>
+                <h2>Maintenance Requests</h2>
+                <span class="card-sub">All rooms · tenants send these from their dashboard</span>
+            </div>
         </div>
+        <form class="admin-filter" method="GET" action="{{ route('admin.maintenance') }}#requests">
+            <div class="field">
+                <label for="maintenance-q">Search requests</label>
+                <input id="maintenance-q" type="search" name="q" value="{{ $search }}" placeholder="Tenant, room, or issue">
+            </div>
+            <div class="field">
+                <label for="maintenance-status">Status</label>
+                <select id="maintenance-status" name="status">
+                    <option value="">All statuses</option>
+                    <option value="Pending" @selected($statusFilter === 'Pending')>Pending</option>
+                    <option value="In Progress" @selected($statusFilter === 'In Progress')>In Progress</option>
+                    <option value="Completed" @selected($statusFilter === 'Completed')>Completed</option>
+                </select>
+            </div>
+            <button class="btn btn-dark" type="submit">Apply filters</button>
+            @if ($search || $statusFilter)<a class="btn btn-ghost" href="{{ route('admin.maintenance') }}#requests">Clear</a>@endif
+        </form>
         <div class="tbl-wrap">
             <table>
                 <thead><tr><th>Request ID</th><th>Tenant Name</th><th>Room</th><th>Description</th><th>Request Date</th><th>Status</th><th>Action</th></tr></thead>

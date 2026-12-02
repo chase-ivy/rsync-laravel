@@ -174,7 +174,7 @@ function popupHtml(list, { roomUrl, canApply }) {
                 <div class="map-pop-price">${esc(r.price_label)}</div>
                 <div class="map-pop-actions">
                     <a class="map-pop-btn" href="${url}">View</a>
-                    ${canApply ? `<button type="button" class="map-pop-btn amber" data-apply="${esc(r.id)}" data-name="${esc(r.name)}" data-max="${esc(r.max ?? '')}">Apply</button>` : ''}
+                    ${canApply ? `<button type="button" class="map-pop-btn amber" data-apply="${esc(r.id)}" data-name="${esc(r.name)}">Apply</button>` : ''}
                 </div>
             </div>
         </div>`;

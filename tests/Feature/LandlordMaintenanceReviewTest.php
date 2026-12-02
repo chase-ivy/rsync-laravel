@@ -155,7 +155,7 @@ class LandlordMaintenanceReviewTest extends TestCase
 
         $this->actingAs($me)->post('/landlord/maintenance/status', ['request_id' => $req->request_id, 'status' => 'In Progress', 'landlord_note' => 'Plumber <comes> Monday']);
 
-        $this->actingAs($tenant)->get('/tenant/dashboard')->assertOk()
+        $this->actingAs($tenant)->get('/tenant/repairs')->assertOk()
             ->assertSee("Landlord's reply:", false)
             ->assertSee('Plumber &lt;comes&gt; Monday', false)
             ->assertSee('In Progress');

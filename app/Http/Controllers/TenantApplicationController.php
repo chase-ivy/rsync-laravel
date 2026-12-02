@@ -10,9 +10,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * The tenant's own applications (Applications section of the tenant dashboard):
+ * The tenant's own applications (the Applications page):
  * cancel one, accept the viewing time the landlord suggested, or ask for another time.
- * Plain form posts that come back to the dashboard with a one-line message.
+ * Plain form posts that come back to that page with a one-line message.
  */
 class TenantApplicationController extends Controller
 {
@@ -78,10 +78,10 @@ class TenantApplicationController extends Controller
             ->firstOrFail();
     }
 
-    /** Back to the Applications section with a message ("err:..." = red). $reopen: open the time window again. */
+    /** Back to the Applications page with a message ("err:..." = red). $reopen: open the time window again. */
     private function back(string $msg, ?int $reopen = null): RedirectResponse
     {
-        $redirect = redirect()->to(route('tenant.dashboard') . '#applications')->with('msg', $msg);
+        $redirect = redirect()->route('tenant.applications')->with('msg', $msg);
 
         return $reopen ? $redirect->with('viewing_reopen', $reopen) : $redirect;
     }

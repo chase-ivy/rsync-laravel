@@ -36,6 +36,7 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 // Public pages (index.php, rooms.php, room_detail.php)
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/rooms', [RoomController::class, 'index'])->name('rooms.index');
+Route::get('/rooms/availability', [RoomController::class, 'availability'])->middleware('throttle:60,1')->name('rooms.availability')->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class]);
 // Live search (every keystroke): no session, so no session read/write per key; throttled per IP.
 Route::get('/rooms/suggest', [RoomController::class, 'suggest'])->middleware('throttle:120,1')->name('rooms.suggest')   // before /rooms/{id}
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class]);
@@ -113,9 +114,14 @@ Route::post('/verify-otp', [ForgotPasswordController::class, 'checkCode'])->midd
 Route::get('/reset-password', [ForgotPasswordController::class, 'showResetForm'])->name('password.reset');
 Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])->name('password.update');
 
-// Tenant dashboard (tenant_dashboard.php)
+// Tenant pages (tenant_dashboard.php). Each section is its own page; the left panel in tenant/layout links them.
 Route::middleware('role:tenant')->group(function () {
-    Route::get('/tenant/dashboard', [TenantDashboardController::class, 'index'])->name('tenant.dashboard');   // tenant_dashboard.php
+    Route::get('/tenant/dashboard', [TenantDashboardController::class, 'index'])->name('tenant.dashboard');   // My room
+    Route::get('/tenant/payments', [TenantDashboardController::class, 'payments'])->name('tenant.payments');   // Payment: record one
+    Route::get('/tenant/payment-history', [TenantDashboardController::class, 'paymentHistory'])->name('tenant.payment-history');
+    Route::get('/tenant/maintenance', [TenantDashboardController::class, 'maintenance'])->name('tenant.maintenance');   // Maintenance request
+    Route::get('/tenant/repairs', [TenantDashboardController::class, 'repairs'])->name('tenant.repairs');   // Your repairs
+    Route::get('/tenant/applications', [TenantDashboardController::class, 'applications'])->name('tenant.applications');
 
     // New: tenant forms (need a verified email).
     Route::middleware('verified')->group(function () {
@@ -167,6 +173,9 @@ Route::middleware('role:landlord,sublessor')->prefix('landlord')->name('landlord
 // Admin (admin_dashboard.php). Only admins; actions need a verified email.
 Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/transactions/export.pdf', [AdminDashboardController::class, 'exportTransactionsPdf'])->name('transactions.export.pdf');
+    Route::get('/transactions/print', [AdminDashboardController::class, 'printTransactionsPdf'])->name('transactions.print');
+    Route::get('/transactions/export.csv', [AdminDashboardController::class, 'exportTransactionsCsv'])->name('transactions.export.csv');
     Route::get('/tenants', [AdminTenantController::class, 'index'])->name('tenants');   // tenants.php
     Route::get('/finance', [AdminFinanceController::class, 'index'])->name('finance');   // report.php
     Route::get('/maintenance', [AdminMaintenanceController::class, 'index'])->name('maintenance');   // maintainance.php

@@ -13,7 +13,6 @@
     $facts = array_filter([
         $d && $d['move_in_words'] ? ['bx-calendar', 'Move in ' . $d['move_in_words']] : null,
         $d && $d['stay_words'] ? ['bx-time-five', $d['stay_words']] : null,
-        $d && $d['people_words'] ? ['bx-user', $d['people_words']] : null,
     ]);
     $buttons = $c ? array_filter([
         'call' => $c['tel'] ? ['bx-phone', 'Call', $c['tel']] : null,

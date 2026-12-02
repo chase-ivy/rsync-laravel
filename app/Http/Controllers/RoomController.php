@@ -34,6 +34,13 @@ class RoomController extends Controller
         ]);
     }
 
+    /** GET /rooms/availability — fresh fingerprint for already-open public room lists. */
+    public function availability()
+    {
+        return response()->json(['signature' => RoomFilters::availabilitySignature()])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+    }
+
     /** GET /rooms/suggest?q=lo — suggestions for the keyword box while typing (JSON). */
     public function suggest(Request $request)
     {

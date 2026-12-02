@@ -1,5 +1,5 @@
 /* RSYNC landlord pages: My rooms (dashboard), Applicants, Tenants, Rental contract, Edit contract.
-   The top bar is the shared public one (partials/public-nav). Body text 15px, buttons 40px on laptops and
+   The left-side navigation is shared in landlord-shell.css. Body text 15px, buttons 40px on laptops and
    44px on phones, a 3px blue focus ring, status always written as a word. */
 @import './public-nav.css';
 
@@ -397,3 +397,27 @@ tbody tr:last-child td{border-bottom:none;}
 /* Messages: "2 new messages" in the My rooms summary */
 .summary-link{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;}
 .summary-link:hover{color:var(--mark);}
+
+/* A single owned room becomes a wide, information-rich feature card rather than a half-width island. */
+.grid:has(> .rb:only-child){grid-template-columns:minmax(0,1fr);}
+.rb:only-child{display:grid;grid-template-columns:minmax(320px,.9fr) minmax(0,1.1fr);grid-template-areas:"head stats" "tenant stats" "actions actions";column-gap:26px;}
+.rb:only-child .rb-top{grid-area:head;}
+.rb:only-child .rb-top>img,.rb:only-child .rb-top>.rb-nophoto{width:168px;height:118px;}
+.rb:only-child .rb-id h2{font-size:24px;}
+.rb:only-child .rb-grid{grid-area:stats;align-self:stretch;align-content:center;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0;padding:0 0 0 26px;border-top:0;border-left:1px solid var(--border);}
+.rb:only-child .rb-ten{grid-area:tenant;margin-top:16px;}
+.rb:only-child .rb-foot{grid-area:actions;}
+.rb:only-child .rb-foot .btn{min-width:140px;}
+.ld-account-links>a{white-space:nowrap;}
+.btn{min-height:44px;}
+@media(max-width:1100px){
+    .rb:only-child{grid-template-columns:minmax(280px,.85fr) minmax(0,1.15fr);column-gap:18px;}
+    .rb:only-child .rb-top>img,.rb:only-child .rb-top>.rb-nophoto{width:132px;height:96px;}
+    .rb:only-child .rb-grid{padding-left:18px;gap:12px;}
+}
+@media(max-width:900px){
+    .rb:only-child{display:block;}
+    .rb:only-child .rb-top>img,.rb:only-child .rb-top>.rb-nophoto{width:88px;height:66px;}
+    .rb:only-child .rb-grid{display:grid;grid-template-columns:1fr 1fr;padding:14px 0 0;border-left:0;border-top:1px solid var(--border);margin-top:16px;}
+    .rb:only-child .rb-foot .btn{min-width:0;}
+}

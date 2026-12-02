@@ -1,5 +1,5 @@
 {{--
-    The Notices bell (in partials/public-nav, landlords and sublessors). Only the unread count is read here
+    The Notices bell (in landlord sidebar and public-nav). Only the unread count is read here
     (one small query); the list is loaded the first time the bell opens (GET /notices, resources/js/notice-bell.js).
     Laptops: a panel under the bell. Phones: the whole screen with Close. Opening and closing: public-nav.js.
 --}}

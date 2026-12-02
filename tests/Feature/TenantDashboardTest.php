@@ -38,14 +38,71 @@ class TenantDashboardTest extends TestCase
         $this->actingAs($this->user('t@gmail.com'))->get('/tenant/dashboard')->assertOk()->assertSee('Your Dashboard');
     }
 
-    public function test_empty_dashboard_shows_the_old_messages(): void
+    public function test_empty_pages_show_the_old_messages(): void
     {
-        $this->actingAs($this->user('t@gmail.com'))->get('/tenant/dashboard')
+        $me = $this->user('t@gmail.com');
+
+        // My room
+        $this->actingAs($me)->get('/tenant/dashboard')
             ->assertSee('to find your next home.')
-            ->assertSee('No applications yet.')
             ->assertSee('No notifications yet.')
             ->assertSee('href="' . route('rooms.index') . '"', false)
             ->assertSee('href="' . route('logout') . '"', false);
+        // One message per page, where the thing is.
+        $this->get('/tenant/applications')->assertSee('No applications yet.');
+        $this->get('/tenant/payments')->assertSee('You can submit payments once you are renting a room.');
+        $this->get('/tenant/payment-history')->assertSee('Nothing recorded yet.');
+        $this->get('/tenant/maintenance')->assertSee('You can request maintenance once you are renting a room.');
+        $this->get('/tenant/repairs')->assertSee('No requests yet.');
+    }
+
+    public function test_only_tenants_can_open_every_page(): void
+    {
+        $pages = ['/tenant/dashboard', '/tenant/payments', '/tenant/payment-history', '/tenant/maintenance', '/tenant/repairs', '/tenant/applications'];
+
+        $this->get('/tenant/payments')->assertRedirect(route('login'));
+        $landlord = $this->user('l@gmail.com', 'landlord');
+        foreach ($pages as $url) {
+            $this->actingAs($landlord)->get($url)->assertRedirect(route('login'));
+        }
+        $me = $this->user('t@gmail.com');
+        foreach ($pages as $url) {
+            $this->actingAs($me)->get($url)->assertOk();
+        }
+    }
+
+    public function test_the_left_panel_links_every_page_and_each_page_shows_one_thing(): void
+    {
+        $me = $this->user('t@gmail.com');
+        $room = $this->room('Room 201', 4500);
+        Tenancy::create(['user_id' => $me->user_id, 'room_id' => $room->room_id, 'start_date' => '2026-05-01', 'end_date' => '2027-05-01', 'status' => 'Active']);
+        \App\Models\Payment::create(['user_id' => $me->user_id, 'amount' => 4500, 'date' => '2026-11-01', 'status' => 'Verified']);
+        \App\Models\MaintenanceRequest::create(['tenant_id' => $me->user_id, 'room_id' => $room->room_id, 'description' => 'Leaking faucet', 'status' => 'In Progress', 'submitted_at' => '2026-11-20 09:00:00']);
+        RoomApplication::create(['user_id' => $me->user_id, 'room_id' => $room->room_id, 'status' => 'Pending', 'applied_at' => '2026-11-25 09:30:00']);
+
+        $pages = [
+            '/tenant/dashboard' => 'My room',
+            '/tenant/payments' => 'Payment',
+            '/tenant/payment-history' => 'Payment history',
+            '/tenant/maintenance' => 'Maintenance request',
+            '/tenant/repairs' => 'Your repairs',
+            '/tenant/applications' => 'Applications',
+        ];
+        foreach ($pages as $url => $label) {
+            $html = $this->actingAs($me)->get($url)->assertOk()->getContent();
+            // The left panel links every page, and marks this one as the current page.
+            foreach ($pages as $other => $otherLabel) {
+                $this->assertStringContainsString('<a href="' . url($other) . '" data-tip="' . $otherLabel . '"', $html, "$url links $otherLabel");
+            }
+            $this->assertMatchesRegularExpression('~<a href="' . preg_quote(url($url), '~') . '" data-tip="' . preg_quote($label, '~') . '"[^>]*aria-current="page"~', $html, "$url marks $label");
+        }
+
+        // Nothing is dumped together: the form is not beside the history, the request form is not beside the list.
+        $this->get('/tenant/payments')->assertSee('Submit payment')->assertDontSee('<th scope="col">Date paid</th>', false);
+        $this->get('/tenant/payment-history')->assertSee('<th scope="col">Date paid</th>', false)->assertDontSee('Submit payment');
+        $this->get('/tenant/maintenance')->assertSee('Send request')->assertDontSee('Leaking faucet');
+        $this->get('/tenant/repairs')->assertSee('Leaking faucet')->assertDontSee('Send request');
+        $this->get('/tenant/applications')->assertSee('Cancel application')->assertDontSee('Submit payment')->assertDontSee('Send request');
     }
 
     public function test_active_rentals_with_dates_days_and_occupancy(): void
@@ -80,7 +137,7 @@ class TenantDashboardTest extends TestCase
         // someone else's application is not shown
         RoomApplication::create(['user_id' => $this->user('o@gmail.com')->user_id, 'room_id' => $a->room_id, 'status' => 'Pending']);
 
-        $this->actingAs($me)->get('/tenant/dashboard')
+        $this->actingAs($me)->get('/tenant/applications')
             ->assertSeeInOrder(['Room C', 'Room B', 'Room A'])
             ->assertSee('Applied:</strong> May 03, 2026 at 04:45 PM', false)
             // Plain words, no symbols: Waiting / Verified / Rejected.
@@ -91,7 +148,7 @@ class TenantDashboardTest extends TestCase
             ->assertSee(asset('images/a.jpg'), false)
             ->assertSee('₱2,000');
 
-        $this->assertSame(3, substr_count($this->actingAs($me)->get('/tenant/dashboard')->getContent(), 'class="room-card-name"'));
+        $this->assertSame(3, substr_count($this->actingAs($me)->get('/tenant/applications')->getContent(), 'class="room-card-name"'));
     }
 
     public function test_room_text_is_escaped(): void
@@ -100,7 +157,7 @@ class TenantDashboardTest extends TestCase
         $room = $this->room('<script>x()</script>', 1000);
         RoomApplication::create(['user_id' => $me->user_id, 'room_id' => $room->room_id, 'status' => 'Pending']);
 
-        $this->actingAs($me)->get('/tenant/dashboard')->assertDontSee('<script>x()</script>', false);
+        $this->actingAs($me)->get('/tenant/applications')->assertDontSee('<script>x()</script>', false);
     }
 
     public function test_one_time_message_like_the_old_session_msg(): void

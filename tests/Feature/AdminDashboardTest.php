@@ -72,6 +72,81 @@ class AdminDashboardTest extends TestCase
         $this->assertSame([['month' => now()->format('F'), 'amount' => 4500.0]], $res->viewData('monthly')->all());
     }
 
+    public function test_verify_users_can_be_searched_and_filtered_by_role(): void
+    {
+        $this->user('a@gmail.com', 'tenant', true, 'Alice Tenant');
+        $this->user('b@gmail.com', 'sublessor', true, 'Ben Sublessor');
+        $this->user('c@gmail.com', 'tenant', true, 'Cora Tenant');
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get('/admin/dashboard?user_q=Alice')
+            ->assertOk()->assertSee('Alice Tenant')->assertDontSee('Ben Sublessor')->assertDontSee('Cora Tenant');
+
+        $this->actingAs($admin)->get('/admin/dashboard?user_role=sublessor')
+            ->assertOk()->assertSee('Ben Sublessor')->assertDontSee('Alice Tenant')->assertDontSee('Cora Tenant');
+
+        $this->actingAs($admin)->get('/admin/dashboard?user_q=c%40gmail.com&user_role=tenant')
+            ->assertOk()->assertSee('Cora Tenant')->assertDontSee('Alice Tenant')->assertDontSee('Ben Sublessor');
+    }
+
+    public function test_verify_payments_can_be_searched_by_tenant_and_filtered_by_status(): void
+    {
+        $alice = $this->user('alice@example.test', 'tenant', true, 'Alice Cruz');
+        $beth = $this->user('beth@example.test', 'tenant', true, 'Beth Reyes');
+        Payment::create(['user_id' => $alice->user_id, 'amount' => 4200, 'date' => now()->toDateString(), 'status' => 'Pending']);
+        Payment::create(['user_id' => $beth->user_id, 'amount' => 5100, 'date' => now()->toDateString(), 'status' => 'Verified']);
+
+        $response = $this->actingAs($this->admin())
+            ->get('/admin/dashboard?payment_q=Alice&payment_status=Pending');
+        $response->assertOk()->assertSee('Alice Cruz')->assertSee('payment_q')->assertSee('payment_status');
+        $this->assertSame(1, $response->viewData('payments')->total());
+        $this->assertSame($alice->user_id, $response->viewData('payments')->getCollection()->first()->user_id);
+    }
+
+    public function test_transaction_exports_include_the_full_history_as_pdf_and_csv(): void
+    {
+        for ($i = 1; $i <= 15; $i++) {
+            Transaction::create([
+                'transaction_id' => sprintf('2026%02d-RM01', $i),
+                'type' => 'Rental Payment',
+                'amount' => $i * 100,
+                'date' => now()->subDays($i)->toDateString(),
+                'status' => $i % 2 ? 'Pending' : 'Completed',
+            ]);
+        }
+
+        $admin = $this->admin();
+        $pdf = $this->actingAs($admin)->get(route('admin.transactions.export.pdf'));
+        $pdf->assertOk()->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'attachment; filename=transaction-monitoring-' . now()->format('Ymd') . '.pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+
+        $print = $this->actingAs($admin)->get(route('admin.transactions.print'));
+        $print->assertOk()->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'inline; filename=transaction-monitoring-' . now()->format('Ymd') . '.pdf');
+        $this->assertStringStartsWith('%PDF-', $print->getContent());
+
+        $csv = $this->actingAs($admin)->get(route('admin.transactions.export.csv'));
+        $csv->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString('202601-RM01', $csv->streamedContent());
+        $this->assertStringContainsString('202615-RM01', $csv->streamedContent());
+
+        // Filtered reports and the inline print PDF must use the same filtered history.
+        $filters = [
+            'transaction_status' => 'Pending',
+            'transaction_from' => now()->subDays(4)->toDateString(),
+            'transaction_to' => now()->toDateString(),
+        ];
+        $filteredCsv = $this->actingAs($admin)->get(route('admin.transactions.export.csv', $filters));
+        $filteredCsv->assertOk();
+        $this->assertStringContainsString('202601-RM01', $filteredCsv->streamedContent());
+        $this->assertStringNotContainsString('202602-RM01', $filteredCsv->streamedContent());
+
+        $filteredPrint = $this->actingAs($admin)->get(route('admin.transactions.print', $filters));
+        $filteredPrint->assertOk()->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'inline; filename=transaction-monitoring-' . now()->format('Ymd') . '.pdf');
+    }
+
     public function test_chart_is_replaced_by_a_message_when_there_is_no_data(): void
     {
         $this->actingAs($this->admin())->get('/admin/dashboard')
@@ -158,7 +233,7 @@ class AdminDashboardTest extends TestCase
 
         $p = Payment::firstOrFail();
         $this->actingAs($this->admin())->post(route('admin.payments.verify', $p->payment_id));
-        $this->actingAs($t)->get('/tenant/dashboard')->assertSee('Verified');
+        $this->actingAs($t)->get('/tenant/payment-history')->assertSee('Verified');
     }
 
     public function test_transactions_newest_twelve(): void

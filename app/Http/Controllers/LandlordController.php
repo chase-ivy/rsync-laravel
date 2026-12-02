@@ -132,19 +132,36 @@ class LandlordController extends Controller
             return $this->formBack($request, 'edit', $error);
         }
 
-        $room->update([
-            'room_name' => $request->input('room_name'),
-            'price' => (int) $request->input('price'),
-            'description' => $request->input('description'),
-            'max_occupants' => max(1, (int) $request->input('max_occupants')),
-            'address' => $this->address($request),
-            'amenities' => $this->amenities($request),   // unticked boxes are not sent, so a missing list means "none"
-            // Old forms without the choice keep the room's current price type.
-            'price_type' => $request->input('price_type') ?: ($room->price_type ?: Room::DEFAULT_PRICE_TYPE),
-        ] + ($request->has('latitude') || $request->has('longitude') ? [   // the form always sends the pin; an empty one removes it
-            'latitude' => $this->coordinate($request, 'latitude'),
-            'longitude' => $this->coordinate($request, 'longitude'),
-        ] : []));
+        $requestedCapacity = (int) $request->input('max_occupants');
+        $updated = DB::transaction(function () use ($room, $request, $requestedCapacity) {
+            $room = Room::whereKey($room->room_id)->lockForUpdate()->first();
+            if (! $room) {
+                return "Room no longer exists.";
+            }
+            $occupants = $room->activeTenancies()->count();
+            if ($requestedCapacity < $occupants) {
+                return "Capacity can't be lower than the {$occupants} current active tenant(s).";
+            }
+
+            $room->update([
+                'room_name' => $request->input('room_name'),
+                'price' => (int) $request->input('price'),
+                'description' => $request->input('description'),
+                'max_occupants' => $requestedCapacity,
+                'address' => $this->address($request),
+                'amenities' => $this->amenities($request),   // unticked boxes are not sent, so a missing list means "none"
+                // Old forms without the choice keep the room's current price type.
+                'price_type' => $request->input('price_type') ?: ($room->price_type ?: Room::DEFAULT_PRICE_TYPE),
+            ] + ($request->has('latitude') || $request->has('longitude') ? [   // the form always sends the pin; an empty one removes it
+                'latitude' => $this->coordinate($request, 'latitude'),
+                'longitude' => $this->coordinate($request, 'longitude'),
+            ] : []));
+            return null;
+        });
+        if ($updated !== null) {
+            return $this->formBack($request, 'edit', ['max_occupants', $updated]);
+        }
+        $room = Room::whereKey($room->room_id)->first();
 
         $slots = max(0, self::MAX_IMAGES - $room->images()->count());
         $saved = $this->saveImages($room, $request->file('images', []), $slots);

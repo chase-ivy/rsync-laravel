@@ -20,6 +20,8 @@ export default defineConfig({
                 'resources/css/tenant-dashboard.css', // RSYNC tenant dashboard
                 'resources/js/tenant-dashboard.js', // RSYNC tenant dashboard sections + menu
                 'resources/css/landlord-dashboard.css', // RSYNC landlord dashboard
+                'resources/css/landlord-shell.css', // RSYNC shared landlord left navigation
+                'resources/js/landlord-shell.js',
                 'resources/js/landlord-dashboard.js',
                 'resources/css/maintenance.css',  // RSYNC maintenance page
                 'resources/css/admin.css',        // RSYNC admin pages

@@ -3,6 +3,11 @@
 @section('title', 'Tenants · RSYNC')
 
 @push('head')
+@vite('resources/css/landlord-shell.css')
+@vite('resources/js/landlord-shell.js')
+@endpush
+
+@push('head')
 @vite('resources/css/chat.css')
 @endpush
 
@@ -34,7 +39,7 @@ data-url-remove="{{ route('landlord.tenants.remove') }}"
 @endphp
 
 @section('content')
-@include('partials.public-nav', ['skipTo' => 'main'])
+@include('landlord.partials.sidebar')
 @include('partials.verify-banner')
 
 <main id="main" class="wrap" tabindex="-1">

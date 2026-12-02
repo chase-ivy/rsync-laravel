@@ -208,7 +208,7 @@ class LandlordTenantsRepairsTest extends TestCase
         $n = $maria->unreadNotifications()->firstOrFail();
         $this->assertSame('Your repair request was updated', $n->data['title']);
         $this->assertSame('Nora Fernandez started work on your request "Leaking faucet in the CR".', $n->data['message']);
-        $this->assertSame(route('tenant.dashboard') . '#maintenance', $n->data['url']);
+        $this->assertSame(route('tenant.repairs'), $n->data['url']);
         $this->assertCount(1, $mails);
         $this->assertStringNotContainsString('Secret plumber', $mails[0]);
         $this->assertStringNotContainsString('Leaking faucet', $mails[0]);

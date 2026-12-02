@@ -16,7 +16,7 @@
 @section('body_attrs')
 data-images='@json($images->map(fn ($img) => \App\Support\RoomPhotos::url($img->filename))->values())'
 data-apply-url="{{ route('rooms.apply') }}"
-data-dashboard-url="{{ route('tenant.dashboard') }}"
+data-applications-url="{{ route('tenant.applications') }}"
 @endsection
 
 @section('content')
@@ -113,7 +113,7 @@ data-dashboard-url="{{ route('tenant.dashboard') }}"
                         {{-- Business rule: a tenant rents one room at a time. --}}
                         <button class="cta-btn" style="background:#9ca3af;cursor:not-allowed" disabled>{{ (int) $myRoomId === $room->room_id ? 'You live here' : 'You already have a room' }}</button>
                     @elseif (!$full)
-                        <button type="button" class="cta-btn" onclick="applyForRoom({{ $room->room_id }}, this.dataset.name, undefined, this.dataset.max)" data-name="{{ $room->room_name }}" data-max="{{ (int) $room->max_occupants }}">Apply Now</button>
+                        <button type="button" class="cta-btn" onclick="applyForRoom({{ $room->room_id }}, this.dataset.name)" data-name="{{ $room->room_name }}">Apply Now</button>
                         @push('dialogs')
                             @include('partials.apply-dialog')
                         @endpush

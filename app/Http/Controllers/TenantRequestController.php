@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Validator;
  * New tenant features (not in the old app): ask for maintenance and report a payment.
  * Both start as "Pending"; the admin (and, for maintenance, the landlord) sees them.
  * Only tenants who are currently renting a room can use them.
+ * A refused form comes back to its own page with what was typed; a sent one goes to the list it belongs to.
  */
 class TenantRequestController extends Controller
 {
@@ -26,12 +27,12 @@ class TenantRequestController extends Controller
             'description.required' => 'Please describe the problem.',
         ]);
         if ($v->fails()) {
-            return $this->back('err:' . $v->errors()->first());
+            return $this->back('err:' . $v->errors()->first(), 'tenant.maintenance');
         }
 
         // The room must be one the tenant is renting right now.
         if (! $this->rentsRoom($request, (int) $request->input('room_id'))) {
-            return $this->back('err:You can only request maintenance for a room you are renting.');
+            return $this->back('err:You can only request maintenance for a room you are renting.', 'tenant.maintenance');
         }
 
         // submitted_at in the app's time zone: the column default (the database's CURRENT_TIMESTAMP) is UTC,
@@ -46,14 +47,14 @@ class TenantRequestController extends Controller
         $req->save();
         \App\Support\RepairNotifier::created($req, $request->user());   // never throws
 
-        return $this->back('Maintenance request sent. Your landlord will be notified.');
+        return redirect()->route('tenant.repairs')->with('msg', 'Maintenance request sent. Your landlord will be notified.');
     }
 
     /** POST /tenant/payments */
     public function storePayment(Request $request): RedirectResponse
     {
         if (! Tenancy::where('user_id', $request->user()->user_id)->where('status', 'Active')->exists()) {
-            return $this->back('err:You can only submit payments while you are renting a room.');
+            return $this->back('err:You can only submit payments while you are renting a room.', 'tenant.payments');
         }
 
         $v = Validator::make($request->all(), [
@@ -63,7 +64,7 @@ class TenantRequestController extends Controller
             'date.before_or_equal' => 'The payment date cannot be in the future.',
         ]);
         if ($v->fails()) {
-            return $this->back('err:' . $v->errors()->first());
+            return $this->back('err:' . $v->errors()->first(), 'tenant.payments');
         }
 
         Payment::create([
@@ -73,7 +74,7 @@ class TenantRequestController extends Controller
             'status' => 'Pending',
         ]);
 
-        return $this->back('Payment submitted. It will show as Verified once the admin checks it.');
+        return redirect()->route('tenant.payment-history')->with('msg', 'Payment submitted. It will show as Verified once the admin checks it.');
     }
 
     private function rentsRoom(Request $request, int $roomId): bool
@@ -84,8 +85,9 @@ class TenantRequestController extends Controller
             ->exists();
     }
 
-    private function back(string $msg): RedirectResponse
+    /** Back to the form's page with a message ("err:..." = red) and the values that were typed. */
+    private function back(string $msg, string $route): RedirectResponse
     {
-        return redirect()->route('tenant.dashboard')->with('msg', $msg);
+        return redirect()->route($route)->with('msg', $msg)->withInput();
     }
 }

@@ -105,6 +105,22 @@ class RoomFilters
         Cache::forget(self::LISTED_CACHE_KEY);
     }
 
+    /** Fingerprint of the same cached open-room list rendered on the page (no extra browse query). */
+    public static function listedAvailabilitySignature(): string
+    {
+        $ids = self::listed()->pluck('room_id')->map(fn ($id) => (int) $id)->all();
+
+        return hash('sha256', implode(',', $ids));
+    }
+
+    /** Fresh fingerprint of currently open room slots, used to refresh long-lived browse tabs. */
+    public static function availabilitySignature(): string
+    {
+        $ids = Room::withOpenSlots()->orderBy('room_id')->pluck('room_id')->map(fn ($id) => (int) $id)->all();
+
+        return hash('sha256', implode(',', $ids));
+    }
+
     /**
      * Search suggestions while typing in the keyword box (like the old PHP "live search"):
      * rooms, areas (barangays) and streets of the listed rooms that contain the typed text.
@@ -422,7 +438,6 @@ class RoomFilters
                 'price' => $r->price,
                 'price_label' => $r->priceLabel(),
                 'rent' => $r->perPersonRent(),
-                'max' => (int) $r->max_occupants,   // the Apply window's "People" limit
                 'area' => self::areaOf($r->address),
                 'image' => $r->cover_image ? RoomPhotos::url($r->cover_image) : null,
                 'lat' => $r->latitude,

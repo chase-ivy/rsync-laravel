@@ -18,6 +18,24 @@ const browse = document.querySelector('[data-browse]');
 if (browse) {
     const page = browse.dataset;
 
+    // Keep a long-open tab from advertising rooms that have filled (or hiding newly-open rooms).
+    // Poll a compact, uncached signature; only reload when the public availability set changes.
+    if (page.availabilityUrl && page.availabilitySignature) {
+        let checking = false;
+        window.setInterval(async () => {
+            if (checking || document.visibilityState === 'hidden') return;
+            checking = true;
+            try {
+                const response = await fetch(page.availabilityUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.signature && data.signature !== page.availabilitySignature) window.location.reload();
+                }
+            } catch (_) { /* Offline tabs will retry on the next interval. */ }
+            finally { checking = false; }
+        }, 45000);
+    }
+
     // ---- Apply (cards and map popups) ----
     browse.addEventListener('click', ev => {
         const btn = ev.target.closest('[data-apply]');
@@ -32,7 +50,7 @@ if (browse) {
             alert('Only tenants can apply for rooms.');
             return;
         }
-        submitApplication(btn.dataset.apply, btn.dataset.name, page, btn.dataset.max);
+        submitApplication(btn.dataset.apply, btn.dataset.name, page);
     });
 
     // ---- Map ----

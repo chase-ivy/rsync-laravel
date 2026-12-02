@@ -70,26 +70,15 @@
                 </div>
             </div>
 
-            <div class="ad-row ad-row-people">
-                <div class="ad-field">
-                    <label for="ad_people">People, including you</label>
-                    <div class="ad-stepper">
-                        <button type="button" data-ad-step="-1" aria-label="One person fewer"><i class="bx bx-minus" aria-hidden="true"></i></button>
-                        <input type="number" id="ad_people" name="people_count" value="1" min="1" max="{{ \App\Models\RoomApplication::MAX_PEOPLE }}" step="1" inputmode="numeric" required aria-describedby="ad_people_err">
-                        <button type="button" data-ad-step="1" aria-label="One person more"><i class="bx bx-plus" aria-hidden="true"></i></button>
-                    </div>
-                    <p class="ad-ferr" id="ad_people_err" hidden></p>
+            <fieldset class="ad-field" aria-describedby="ad_pref_err">
+                <legend>Best way to reach you</legend>
+                <div class="ad-pills">
+                    @foreach ($prefs as $value => $words)
+                        <label class="ad-pill"><input type="radio" name="contact_pref" value="{{ $value }}"><i class="bx {{ $prefIcons[$value] }}" aria-hidden="true"></i>{{ $words }}</label>
+                    @endforeach
                 </div>
-                <fieldset class="ad-field" aria-describedby="ad_pref_err">
-                    <legend>Best way to reach you</legend>
-                    <div class="ad-pills">
-                        @foreach ($prefs as $value => $words)
-                            <label class="ad-pill"><input type="radio" name="contact_pref" value="{{ $value }}"><i class="bx {{ $prefIcons[$value] }}" aria-hidden="true"></i>{{ $words }}</label>
-                        @endforeach
-                    </div>
-                    <p class="ad-ferr" id="ad_pref_err" hidden></p>
-                </fieldset>
-            </div>
+                <p class="ad-ferr" id="ad_pref_err" hidden></p>
+            </fieldset>
 
             <fieldset class="ad-field" aria-describedby="ad_view_hint ad_view_err">
                 <legend>When can you come to see the room? <span class="ad-opt">(optional)</span></legend>
@@ -151,7 +140,7 @@
             <button type="submit" class="ad-btn ad-dark" data-ad-send>Send application</button>
         </div>
         <div class="ad-f" data-ad-done-foot hidden>
-            <a class="ad-btn ad-dark" data-ad-go href="{{ route('tenant.dashboard') }}#applications">Go to my applications</a>
+            <a class="ad-btn ad-dark" data-ad-go href="{{ route('tenant.applications') }}">Go to my applications</a>
         </div>
     </form>
     @endif

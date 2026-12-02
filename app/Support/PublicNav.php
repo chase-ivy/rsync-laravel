@@ -7,7 +7,8 @@ use App\Models\User;
 /**
  * The links of the top bar on the public pages (partials/public-nav): plain words, each with an icon.
  * Desktop shows "main" as a row of tabs; phones show "tabs" at the bottom plus a Menu with "list".
- * Logged-in users see their own pages; the dashboards keep their own menus.
+ * Logged-in users see their own pages; landlord and tenant dashboards use their own left-side navigation.
+ * On public browsing pages, their role-specific links remain available from the account menu.
  */
 class PublicNav
 {
@@ -29,10 +30,10 @@ class PublicNav
         $link = fn (string $key) => self::link($key);
         $keys = match ($role) {
             'tenant' => [
-                'main' => ['rooms', 't_room', 't_pay', 't_rep'],
-                'tabs' => ['t_room', 't_pay', 't_rep'],
-                'extra' => ['t_app'],
-                'list' => [['t_room', 't_pay', 't_rep', 't_app'], ['rooms', 'account']],
+                'main' => ['home', 'rooms', 'how'],
+                'tabs' => ['home', 'rooms', 'account'],
+                'extra' => ['t_room', 't_pay', 't_payhist', 't_req', 't_rep', 't_app'],
+                'list' => [['t_room', 't_pay', 't_payhist', 't_req', 't_rep', 't_app'], ['rooms', 'account']],
             ],
             'landlord' => [
                 'main' => ['l_rooms', 'l_apps', 'l_ten', 'l_rep'],
@@ -73,11 +74,13 @@ class PublicNav
             'landlords' => ['For landlords', route('home') . '#plans', 'bx-building-house', null, false],
             'login' => ['Log in', route('login'), 'bx-log-in', null, false],
             'account' => ['Account', route('account'), 'bx-user', null, request()->routeIs('account')],
-            // Tenant dashboard: one page, sections chosen by the #hash (tenant-dashboard.js).
-            't_room' => ['My room', route('tenant.dashboard') . '#overview', 'bx-door-open', null, false],
-            't_pay' => ['Payments', route('tenant.dashboard') . '#payments', 'bx-wallet', null, false],
-            't_rep' => ['Repairs', route('tenant.dashboard') . '#maintenance', 'bx-wrench', null, false],
-            't_app' => ['Applications', route('tenant.dashboard') . '#applications', 'bx-file', null, false],
+            // Tenant pages: one page each, linked by the left panel (tenant/layout) and by the account menu here.
+            't_room' => ['My room', route('tenant.dashboard'), 'bx-door-open', null, request()->routeIs('tenant.dashboard')],
+            't_pay' => ['Payment', route('tenant.payments'), 'bx-wallet', null, request()->routeIs('tenant.payments')],
+            't_payhist' => ['Payment history', route('tenant.payment-history'), 'bx-receipt', null, request()->routeIs('tenant.payment-history')],
+            't_req' => ['Maintenance request', route('tenant.maintenance'), 'bx-wrench', null, request()->routeIs('tenant.maintenance')],
+            't_rep' => ['Your repairs', route('tenant.repairs'), 'bx-list-check', null, request()->routeIs('tenant.repairs')],
+            't_app' => ['Applications', route('tenant.applications'), 'bx-file', null, request()->routeIs('tenant.applications')],
             'l_rooms' => ['My rooms', route('landlord.dashboard'), 'bx-door-open', null, request()->routeIs('landlord.dashboard')],
             'l_apps' => ['Applicants', route('landlord.applicants'), 'bx-user-check', null, request()->routeIs('landlord.applicants')],
             'l_ten' => ['Tenants', route('landlord.tenants'), 'bx-group', null, request()->routeIs('landlord.tenants')],

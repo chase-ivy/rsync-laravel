@@ -5,7 +5,8 @@
 
 :root{--ink:#0a0a0f;--ink2:#3d3d4a;--ink3:#5c5c6b;--bg:#f4f3ef;--amber:#e8a020;--red:#dc2626;--border:rgba(0,0,0,.08);--border-strong:rgba(0,0,0,.12);--r:16px;--sh:0 2px 12px rgba(0,0,0,.06);}
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
-body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);}
+body{min-height:100vh;display:flex;flex-direction:column;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);}
+#rooms.browse{flex:1 0 auto;}
 a{text-decoration:none;}
 
 /* Title and filters in one band */

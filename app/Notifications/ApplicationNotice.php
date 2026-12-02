@@ -85,18 +85,18 @@ class ApplicationNotice extends Notification
         };
     }
 
-    /** Where the notice leads: the landlord's Applicants page, or the tenant's Applications section. */
+    /** Where the notice leads: the landlord's Applicants page, or the tenant's Applications page. */
     public function url(): string
     {
         if ($this->kind === self::MESSAGE) {   // opens the conversation
             return $this->for === 'landlord'
                 ? route('landlord.applicants') . '?chat=' . $this->applicationId . '#app-' . $this->applicationId
-                : route('tenant.dashboard') . '?chat=' . $this->applicationId . '#applications';
+                : route('tenant.applications') . '?chat=' . $this->applicationId;
         }
 
         return $this->for === 'landlord'
             ? route('landlord.applicants') . '#app-' . $this->applicationId
-            : route('tenant.dashboard') . '#applications';
+            : route('tenant.applications');
     }
 
     public function toMail(object $notifiable): MailMessage

@@ -3,6 +3,11 @@
 @section('title', 'My rooms · RSYNC')
 
 @push('head')
+@vite('resources/css/landlord-shell.css')
+@vite('resources/js/landlord-shell.js')
+@endpush
+
+@push('head')
 @include('partials.leaflet')
 @vite('resources/css/chat.css')
 @endpush
@@ -68,7 +73,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
 @endphp
 
 @section('content')
-@include('partials.public-nav', ['skipTo' => 'main', 'skipLabel' => 'Skip to my rooms'])
+@include('landlord.partials.sidebar')
 @include('partials.verify-banner')
 
 <main id="main" class="wrap" tabindex="-1">

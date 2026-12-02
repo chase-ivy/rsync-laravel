@@ -71,3 +71,10 @@ footer { text-align:center; padding:24px; color:var(--muted); font-size:12px; bo
 }
 /* Price type hint under the price (per person / whole room split) */
 .price-hint { font-size:13px; color:var(--muted); margin-top:4px; line-height:1.45; }
+
+/* Use more of wide laptop screens while keeping the room facts easy to scan. */
+.wrap{width:min(1380px,calc(100% - 64px));max-width:none;margin:28px auto 52px;}
+.layout{grid-template-columns:minmax(0,1.35fr) minmax(360px,.65fr);gap:28px;align-items:start;}
+.info-card{position:sticky;top:92px;}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:20px;}}
+@media(max-width:768px){.wrap{width:calc(100% - 32px);margin:20px auto 36px;}.layout{grid-template-columns:1fr;}.info-card{position:static;}}

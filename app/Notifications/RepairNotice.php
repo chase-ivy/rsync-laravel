@@ -64,7 +64,7 @@ class RepairNotice extends Notification
     {
         return $this->kind === self::NEW
             ? route('landlord.maintenance') . '#repair-' . $this->requestId
-            : route('tenant.dashboard') . '#maintenance';
+            : route('tenant.repairs');
     }
 
     public function toMail(object $notifiable): MailMessage

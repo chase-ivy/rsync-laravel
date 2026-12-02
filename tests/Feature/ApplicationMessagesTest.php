@@ -367,7 +367,7 @@ class ApplicationMessagesTest extends TestCase
         $this->send($this->landlord, 'reply');
         $t = $this->tenant->unreadNotifications()->first();
         $this->assertSame('New message from Mang Jose about Lovely\'s House', $t->data['title']);
-        $this->assertSame(route('tenant.dashboard') . '?chat=' . $this->application->application_id . '#applications', $t->data['url']);
+        $this->assertSame(route('tenant.applications') . '?chat=' . $this->application->application_id, $t->data['url']);
         $this->assertCount(3, $mails);
     }
 
@@ -443,7 +443,7 @@ class ApplicationMessagesTest extends TestCase
         $this->assertStringContainsString('Message<span class="chat-sr"> Kenneth Dela Cruz</span>', $card['card']);   // not a label from the card's own loop
 
         // Tenant: Message landlord with 1 new.
-        $this->actingAs($this->tenant)->get('/tenant/dashboard')->assertOk()
+        $this->actingAs($this->tenant)->get('/tenant/applications')->assertOk()
             ->assertSee('Message landlord')
             ->assertSee('1 new<span class="chat-sr"> message</span>', false)
             ->assertSee('data-chat-name="Mang Jose"', false);
@@ -452,7 +452,7 @@ class ApplicationMessagesTest extends TestCase
         $this->fetch($this->landlord);
         $this->fetch($this->tenant);
         $this->actingAs($this->landlord)->get('/landlord/dashboard')->assertDontSee('summary-link', false)->assertDontSee('data-room-badge', false);
-        $this->actingAs($this->tenant)->get('/tenant/dashboard')->assertDontSee('data-chat-badge', false);
+        $this->actingAs($this->tenant)->get('/tenant/applications')->assertDontSee('data-chat-badge', false);
     }
 
     public function test_closed_applications_have_no_landlord_badge_and_tenant_keeps_read_messages(): void
@@ -463,11 +463,11 @@ class ApplicationMessagesTest extends TestCase
 
         $this->actingAs($this->landlord)->get('/landlord/dashboard')->assertDontSee('summary-link', false)->assertDontSee('data-room-badge', false);
         $this->actingAs($this->landlord)->get('/landlord/applicants')->assertDontSee('data-chat="' . $this->application->application_id . '"', false)->assertSee('Chat closed');
-        $this->actingAs($this->tenant)->get('/tenant/dashboard')->assertSee('Read messages')->assertDontSee('Message landlord');
+        $this->actingAs($this->tenant)->get('/tenant/applications')->assertSee('Read messages')->assertDontSee('Message landlord');
 
         // A closed application without any messages has no button.
         $this->application->messages()->delete();
-        $this->actingAs($this->tenant)->get('/tenant/dashboard')->assertDontSee('Read messages');
+        $this->actingAs($this->tenant)->get('/tenant/applications')->assertDontSee('Read messages');
     }
 
     public function test_deleting_the_application_removes_its_messages_and_reports(): void

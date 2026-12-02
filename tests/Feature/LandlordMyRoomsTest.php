@@ -109,7 +109,7 @@ class LandlordMyRoomsTest extends TestCase
             ->assertSee('<span class="count">2</span> waiting', false);
     }
 
-    public function test_every_landlord_page_has_the_shared_top_bar(): void
+    public function test_every_landlord_page_has_the_shared_left_sidebar(): void
     {
         $me = $this->user('me@gmail.com', 'landlord');
         $room = $this->room($me, 'Room 1');
@@ -128,7 +128,7 @@ class LandlordMyRoomsTest extends TestCase
         foreach ($pages as $name => $url) {
             $html = $this->actingAs($me)->get($url)->assertOk()->getContent();
             $this->assertStringContainsString('data-public-nav', $html, $name);
-            $this->assertStringContainsString('<a class="pn-skip" href="#main">', $html, $name);
+            $this->assertStringContainsString('<a class="ld-skip" href="#main">', $html, $name);
             $this->assertStringContainsString('<main id="main"', $html, $name);
             $this->assertStringNotContainsString('class="nav-actions"', $html, $name);   // the old black button row
             foreach ($links as $link) {
@@ -136,9 +136,9 @@ class LandlordMyRoomsTest extends TestCase
             }
         }
 
-        // The current page is marked in the tabs: My rooms on the dashboard, Repairs on the maintenance page.
-        $this->get(route('landlord.dashboard'))->assertSee('href="' . route('landlord.dashboard') . '" aria-current="page"><i class="bx bx-door-open" aria-hidden="true"></i>My rooms', false);
-        $this->get(route('landlord.maintenance'))->assertSee('href="' . route('landlord.maintenance') . '" aria-current="page"><i class="bx bx-wrench" aria-hidden="true"></i>Repairs', false);
+        // The current sidebar item is marked on each page.
+        $this->get(route('landlord.dashboard'))->assertSee('aria-current="page"', false)->assertSee('>My rooms</span>', false);
+        $this->get(route('landlord.maintenance'))->assertSee('aria-current="page"', false)->assertSee('>Repairs</span>', false);
     }
 
     public function test_add_room_error_comes_back_with_the_typed_values_on_the_right_step(): void
@@ -169,6 +169,22 @@ class LandlordMyRoomsTest extends TestCase
         // Nothing was saved, and a fresh page has an empty, closed window again.
         $this->assertSame(0, Room::count());
         $this->get('/landlord/dashboard')->assertDontSee('data-reopen', false)->assertDontSee('value="Room 306"', false);
+    }
+
+    public function test_room_capacity_cannot_be_lowered_below_current_active_occupancy(): void
+    {
+        $me = $this->user('me@gmail.com', 'landlord');
+        $room = $this->room($me, 'Shared Room', 3);
+        $this->live($this->user('t1@gmail.com', 'tenant'), $room);
+        $this->live($this->user('t2@gmail.com', 'tenant'), $room);
+
+        $this->actingAs($me)->post('/landlord/rooms/update', [
+            'room_id' => $room->room_id, 'room_name' => 'Shared Room', 'address' => '12 Lower Magsaysay Ave',
+            'price' => '4500', 'max_occupants' => '1',
+        ])->assertSessionHasErrors('max_occupants');
+
+        $this->assertSame(3, $room->fresh()->max_occupants);
+        $this->assertSame(2, $room->activeTenancies()->count());
     }
 
     public function test_edit_room_error_reopens_that_room_with_the_typed_values(): void

@@ -2,6 +2,11 @@
 
 @section('title', 'Repairs · RSYNC')
 
+@push('head')
+@vite('resources/css/landlord-shell.css')
+@vite('resources/js/landlord-shell.js')
+@endpush
+
 @section('fonts')
 @include('partials.fonts', ['family' => 'Syne:wght@700;800&family=DM+Sans:wght@400;500;600;700'])
 @endsection
@@ -31,7 +36,7 @@
 @endphp
 
 @section('content')
-@include('partials.public-nav', ['skipTo' => 'main'])
+@include('landlord.partials.sidebar')
 @include('partials.verify-banner')
 <main id="main" class="wrap" tabindex="-1">
     <div class="page-head">
