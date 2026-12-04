@@ -297,6 +297,10 @@ class LandlordTenantController extends Controller
             'unreadTotal' => array_sum($unread),
             'waiting' => $apps->where('status', 'Pending')->count(),
             'slots' => ViewingTime::slots(),
+            // Questions from visitors, with or without an account (the "Ask the landlord" form on a room page).
+            'inquiries' => \App\Models\RoomInquiry::with('room:room_id,room_name')
+                ->whereHas('room', fn ($q) => $q->where('owner_id', $request->user()->user_id))
+                ->latest('id')->limit(20)->get(),
         ]);
     }
 

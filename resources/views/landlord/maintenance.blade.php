@@ -27,7 +27,8 @@
     $dot = ['Pending' => 'new', 'In Progress' => 'ip', 'Completed' => 'ok'];
     $empty = ['Pending' => 'Nothing new.', 'In Progress' => 'Nothing in progress.', 'Completed' => 'Nothing done yet.'];
     $total = $counts->sum();
-    $shown = $filter ?? ($counts['Pending'] ?? 0 ? 'Pending' : (($counts['In Progress'] ?? 0) ? 'In Progress' : 'Pending'));
+    $s = $shown;                                   // the list on this page: Pending, In Progress or Completed
+    $n = (int) ($counts[$s] ?? 0);
 @endphp
 
 @section('content')
@@ -36,8 +37,11 @@
 <main id="main" class="wrap" tabindex="-1">
     <div class="page-head">
         <div>
-            <h1>Repairs</h1>
-            <p class="summary">Requests from your tenants. Your reply shows on their dashboard.</p>
+            <h1>Repairs: {{ $MC::WORDS[$s] }}</h1>
+            <p class="summary">
+                {{ (int) ($counts['Pending'] ?? 0) }} new · {{ (int) ($counts['In Progress'] ?? 0) }} in progress · {{ (int) ($counts['Completed'] ?? 0) }} done.
+                Use the <strong>Repairs</strong> menu at the top to switch lists. Your reply shows on the tenant's dashboard.
+            </p>
         </div>
     </div>
 
@@ -56,69 +60,57 @@
             <a class="btn btn-line" href="{{ route('landlord.dashboard') }}">Back to My rooms</a>
         </div>
     @else
-        {{-- Phones: one column at a time. Without the page script every column simply shows, one under the other. --}}
-        <div class="rq-seg" role="group" aria-label="Show requests" data-seg hidden>
-            @foreach ($MC::FILTERS as $s)
-                <button type="button" aria-pressed="{{ $shown === $s ? 'true' : 'false' }}" aria-controls="col-{{ $dot[$s] }}" data-col="{{ $dot[$s] }}">
-                    <b>{{ (int) ($counts[$s] ?? 0) }}</b>{{ $MC::WORDS[$s] }}
-                </button>
-            @endforeach
-        </div>
-
-        <div class="board">
-        @foreach ($MC::FILTERS as $s)
-            @php $items = $board[$s]; $n = (int) ($counts[$s] ?? 0); @endphp
-            <section class="col" id="col-{{ $dot[$s] }}" aria-labelledby="col-{{ $dot[$s] }}-h" data-shown="{{ $shown === $s ? '1' : '0' }}">
-                <h2 id="col-{{ $dot[$s] }}-h"><span class="dot {{ $dot[$s] }}">{{ $MC::WORDS[$s] }}</span> <span class="n">{{ $n }}<span class="sr"> {{ $n === 1 ? 'request' : 'requests' }}</span></span></h2>
-                @forelse ($items as $req)
-                    @php
-                        $rid = $req->request_id;
-                        $tenantName = $req->tenant?->name ?? 'Former tenant';
-                        $waitDays = $req->submitted_at ? (int) $req->submitted_at->copy()->startOfDay()->diffInDays($now->copy()->startOfDay()) : 0;
-                    @endphp
-                    <article class="rq" id="repair-{{ $rid }}" aria-labelledby="repair-{{ $rid }}-t">
-                        <h3 class="rq-t" id="repair-{{ $rid }}-t">{{ $req->description ?: 'No description' }}</h3>
-                        <p class="rq-meta"><b>{{ $req->room?->room_name ?? 'Room removed' }}</b> · {{ $tenantName }}<br>
-                            Sent {{ $when($req->submitted_at) }}@if ($s === 'Completed' && $req->resolved_at) · Done {{ $req->resolved_at->format($req->resolved_at->year === $now->year ? 'M j' : 'M j, Y') }}@endif</p>
+        <section class="rq-list-wrap" id="repairs-list" aria-labelledby="repairs-list-h">
+            <h2 id="repairs-list-h" class="rq-list-h"><span class="dot {{ $dot[$s] }}">{{ $MC::WORDS[$s] }}</span> <span class="n">{{ $n }}<span class="sr"> {{ $n === 1 ? 'request' : 'requests' }}</span></span></h2>
+            <div class="rq-list">
+            @forelse ($items as $req)
+                @php
+                    $rid = $req->request_id;
+                    $tenantName = $req->tenant?->name ?? 'Former tenant';
+                    $waitDays = $req->submitted_at ? (int) $req->submitted_at->copy()->startOfDay()->diffInDays($now->copy()->startOfDay()) : 0;
+                @endphp
+                <article class="rq" id="repair-{{ $rid }}" aria-labelledby="repair-{{ $rid }}-t">
+                    <h3 class="rq-t" id="repair-{{ $rid }}-t">{{ $req->description ?: 'No description' }}</h3>
+                    <p class="rq-meta"><b>{{ $req->room?->room_name ?? 'Room removed' }}</b> · {{ $tenantName }}<br>
+                        Sent {{ $when($req->submitted_at) }}@if ($s === 'Completed' && $req->resolved_at) · Done {{ $req->resolved_at->format($req->resolved_at->year === $now->year ? 'M j' : 'M j, Y') }}@endif</p>
+                    @if ($s === 'Pending')
+                        <p class="rq-age">{{ $waitDays === 0 ? 'Sent today' : 'Waiting ' . $plural($waitDays, 'day', 'days') }}</p>
+                    @endif
+                    @if ($req->landlord_note)
+                        <div class="reply"><b>Your reply</b>{{ $req->landlord_note }}</div>
+                    @endif
+                    {{-- Only the buttons that make sense on this list: New can be started, In progress can be finished, Done can only be replied to. --}}
+                    <div class="rq-act">
                         @if ($s === 'Pending')
-                            <p class="rq-age">{{ $waitDays === 0 ? 'Sent today' : 'Waiting ' . $plural($waitDays, 'day', 'days') }}</p>
+                            <form method="POST" action="{{ route('landlord.maintenance.status') }}">
+                                @csrf
+                                <input type="hidden" name="request_id" value="{{ $rid }}">
+                                <input type="hidden" name="status" value="In Progress">
+                                <input type="hidden" name="filter" value="{{ $s }}">
+                                <button type="submit" class="btn btn-dark"><i class="bx bx-wrench" aria-hidden="true"></i>Start work<span class="sr"> on: {{ \Illuminate\Support\Str::limit($req->description, 60) }}</span></button>
+                            </form>
+                        @elseif ($s === 'In Progress')
+                            <form method="POST" action="{{ route('landlord.maintenance.status') }}">
+                                @csrf
+                                <input type="hidden" name="request_id" value="{{ $rid }}">
+                                <input type="hidden" name="status" value="Completed">
+                                <input type="hidden" name="filter" value="{{ $s }}">
+                                <button type="submit" class="btn btn-dark"><i class="bx bx-check" aria-hidden="true"></i>Mark as done<span class="sr">: {{ \Illuminate\Support\Str::limit($req->description, 60) }}</span></button>
+                            </form>
                         @endif
-                        @if ($req->landlord_note)
-                            <div class="reply"><b>Your reply</b>{{ $req->landlord_note }}</div>
-                        @endif
-                        <div class="rq-act">
-                            @if ($s === 'Pending')
-                                <form method="POST" action="{{ route('landlord.maintenance.status') }}">
-                                    @csrf
-                                    <input type="hidden" name="request_id" value="{{ $rid }}">
-                                    <input type="hidden" name="status" value="In Progress">
-                                    @if ($filter)<input type="hidden" name="filter" value="{{ $filter }}">@endif
-                                    <button type="submit" class="btn btn-dark"><i class="bx bx-wrench" aria-hidden="true"></i>Start work<span class="sr"> on: {{ \Illuminate\Support\Str::limit($req->description, 60) }}</span></button>
-                                </form>
-                            @endif
-                            @if ($s !== 'Completed')
-                                <form method="POST" action="{{ route('landlord.maintenance.status') }}">
-                                    @csrf
-                                    <input type="hidden" name="request_id" value="{{ $rid }}">
-                                    <input type="hidden" name="status" value="Completed">
-                                    @if ($filter)<input type="hidden" name="filter" value="{{ $filter }}">@endif
-                                    <button type="submit" class="btn {{ $s === 'In Progress' ? 'btn-dark' : 'btn-line' }}"><i class="bx bx-check" aria-hidden="true"></i>Mark as done<span class="sr">: {{ \Illuminate\Support\Str::limit($req->description, 60) }}</span></button>
-                                </form>
-                            @endif
-                            <button type="button" class="btn btn-line rq-wide" data-reply="{{ $rid }}" data-note="{{ $req->landlord_note }}" data-what="{{ \Illuminate\Support\Str::limit($req->description, 120) }}" data-tenant="{{ $tenantName }}">
-                                <i class="bx bx-message-square-detail" aria-hidden="true"></i>{{ $req->landlord_note ? 'Edit reply' : 'Reply' }}<span class="sr"> to {{ $tenantName }}</span>
-                            </button>
-                        </div>
-                    </article>
-                @empty
-                    <p class="col-empty">{{ $empty[$s] }}</p>
-                @endforelse
-                @if ($s === 'Completed' && ! $allDone && $n > $items->count())
-                    <p class="col-more"><a href="{{ route('landlord.maintenance', array_filter(['done' => 'all', 'status' => $filter ?? 'Completed'])) }}#col-ok">Show older<span class="sr"> done requests ({{ $n - $items->count() }} more)</span></a></p>
-                @endif
-            </section>
-        @endforeach
-        </div>
+                        <button type="button" class="btn btn-line rq-wide" data-reply="{{ $rid }}" data-note="{{ $req->landlord_note }}" data-what="{{ \Illuminate\Support\Str::limit($req->description, 120) }}" data-tenant="{{ $tenantName }}">
+                            <i class="bx bx-message-square-detail" aria-hidden="true"></i>{{ $req->landlord_note ? 'Edit reply' : 'Reply' }}<span class="sr"> to {{ $tenantName }}</span>
+                        </button>
+                    </div>
+                </article>
+            @empty
+                <p class="col-empty">{{ $empty[$s] }}</p>
+            @endforelse
+            </div>
+            @if ($s === 'Completed' && ! $allDone && $n > $items->count())
+                <p class="col-more"><a href="{{ route('landlord.maintenance', ['status' => 'Completed', 'done' => 'all']) }}#repairs-list">Show older<span class="sr"> done requests ({{ $n - $items->count() }} more)</span></a></p>
+            @endif
+        </section>
     @endif
 </main>
 <footer class="ft">
@@ -132,7 +124,7 @@
         @csrf
         <input type="hidden" name="request_id" id="reply_id">
         <input type="hidden" name="reply_only" value="1">
-        @if ($filter)<input type="hidden" name="filter" value="{{ $filter }}">@endif
+        <input type="hidden" name="filter" value="{{ $shown }}">
         <div class="dlg-h">
             <div class="dlg-t">
                 <h2 id="reply-title">Reply</h2>

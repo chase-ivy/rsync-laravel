@@ -35,10 +35,11 @@ class PublicNav
                 'list' => [['t_room', 't_pay', 't_rep', 't_app'], ['rooms', 'account']],
             ],
             'landlord' => [
+                // "Repairs" is a drop-down (New / In progress / Done) on laptops; the phone Menu lists the three.
                 'main' => ['l_rooms', 'l_apps', 'l_ten', 'l_rep'],
                 'tabs' => ['l_rooms', 'l_apps', 'l_ten'],
-                'extra' => ['l_con'],
-                'list' => [['l_rooms', 'l_apps', 'l_ten', 'l_rep', 'l_con'], ['home', 'account']],
+                'extra' => ['l_con', 'l_rev'],
+                'list' => [['l_rooms', 'l_apps', 'l_ten', 'l_rep_new', 'l_rep_ip', 'l_rep_done', 'l_rev', 'l_con'], ['home', 'account']],
             ],
             'admin' => [
                 'main' => ['a_dash', 'a_ver', 'a_ten', 'a_fin', 'a_rep'],
@@ -81,7 +82,12 @@ class PublicNav
             'l_rooms' => ['My rooms', route('landlord.dashboard'), 'bx-door-open', null, request()->routeIs('landlord.dashboard')],
             'l_apps' => ['Applicants', route('landlord.applicants'), 'bx-user-check', null, request()->routeIs('landlord.applicants')],
             'l_ten' => ['Tenants', route('landlord.tenants'), 'bx-group', null, request()->routeIs('landlord.tenants')],
+            // Repairs: the top-bar drop-down (l_rep) and its three lists. Each list is the same page with ?status=.
             'l_rep' => ['Repairs', route('landlord.maintenance'), 'bx-wrench', null, request()->routeIs('landlord.maintenance')],
+            'l_rep_new' => ['Repairs: New', route('landlord.maintenance', ['status' => 'Pending']), 'bx-envelope', 'New', self::onRepairList('Pending')],
+            'l_rep_ip' => ['Repairs: In progress', route('landlord.maintenance', ['status' => 'In Progress']), 'bx-wrench', 'In progress', self::onRepairList('In Progress')],
+            'l_rep_done' => ['Repairs: Done', route('landlord.maintenance', ['status' => 'Completed']), 'bx-check-circle', 'Done', self::onRepairList('Completed')],
+            'l_rev' => ['Ratings & reviews', route('landlord.reviews'), 'bx-star', null, request()->routeIs('landlord.reviews')],
             'l_con' => ['Rental contract', route('landlord.contract'), 'bx-file', null, request()->routeIs('landlord.contract')],
             'a_dash' => ['Overview', route('admin.dashboard'), 'bx-grid-alt', null, request()->routeIs('admin.dashboard')],
             'a_ver' => ['Verify users', route('admin.dashboard') . '#users', 'bx-user-check', null, false],
@@ -90,7 +96,21 @@ class PublicNav
             'a_rep' => ['Repairs', route('admin.maintenance'), 'bx-wrench', null, request()->routeIs('admin.maintenance')],
         };
 
-        return ['key' => $key, 'label' => $label, 'url' => $url, 'icon' => $icon, 'short' => $short ?? $label, 'current' => $current];
+        $out = ['key' => $key, 'label' => $label, 'url' => $url, 'icon' => $icon, 'short' => $short ?? $label, 'current' => $current];
+        if ($key === 'l_rep') {
+            $out['children'] = array_map(fn (string $k) => self::link($k), ['l_rep_new', 'l_rep_ip', 'l_rep_done']);
+        }
+
+        return $out;
+    }
+
+    /** True on the landlord Repairs page when it shows this status (no or unknown ?status= means New = Pending). */
+    private static function onRepairList(string $status): bool
+    {
+        $shown = request()->query('status');
+        $shown = is_string($shown) && in_array($shown, ['Pending', 'In Progress', 'Completed'], true) ? $shown : 'Pending';
+
+        return request()->routeIs('landlord.maintenance') && $shown === $status;
     }
 
     /** "Demo Tenant Two" → "Demo T." (people without a name yet: the first part of their email, see User::name()). */
