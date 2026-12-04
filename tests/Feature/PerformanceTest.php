@@ -285,7 +285,7 @@ class PerformanceTest extends TestCase
 
         $landlord = $this->user('l@gmail.com', 'landlord');
         $this->actingAs($landlord)->post('/landlord/rooms', [
-            'room_name' => 'Big Photo Room', 'address' => '12 Lower Magsaysay Ave, Brgy. Lourdes', 'price' => '3900', 'max_occupants' => '2',
+            'room_name' => 'Big Photo Room', 'address' => '12 Lower Magsaysay Ave, Brgy. Lourdes', 'price' => '3900', 'max_occupants' => '2', 'description' => 'Quiet room near the school, with a bed, a study table and a window. No pets.',
             'images' => [new UploadedFile($path, 'phone.jpg', 'image/jpeg', null, true)],
         ])->assertRedirect('/landlord/dashboard');
 

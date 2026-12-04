@@ -25,6 +25,7 @@ return new class extends Migration
         // MariaDB compared emails case-insensitively (utf8mb4_general_ci); PostgreSQL does not.
         // This unique index keeps "Kobe@gmail.com" and "kobe@gmail.com" as the same account.
         DB::statement('CREATE UNIQUE INDEX users_email_lower_unique ON users (LOWER(email))');
+        
     }
 
     public function down(): void

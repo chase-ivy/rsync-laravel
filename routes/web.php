@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminFeedbackController;
 use App\Http\Controllers\Admin\AdminFinanceController;
 use App\Http\Controllers\Admin\AdminMaintenanceController;
 use App\Http\Controllers\Admin\AdminMessageReportController;
@@ -18,7 +19,9 @@ use App\Http\Controllers\LandlordTenantController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\NoticeController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\RoomApplicationController;
+use App\Http\Controllers\RoomInquiryController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\TenantApplicationController;
 use App\Http\Controllers\TenantDashboardController;
@@ -41,6 +44,11 @@ Route::get('/rooms/suggest', [RoomController::class, 'suggest'])->middleware('th
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class]);
 Route::get('/rooms/{id}', [RoomController::class, 'show'])->name('rooms.show');
 Route::post('/rooms/apply', [RoomApplicationController::class, 'store'])->middleware('throttle:20,1')->name('rooms.apply');
+// New: a visitor can look at a room and ask its landlord a question without an account.
+Route::post('/rooms/{id}/inquire', [RoomInquiryController::class, 'store'])->whereNumber('id')->middleware('throttle:5,1')->name('rooms.inquire');
+// New: ratings and feedback. Reading is public; writing needs a verified account (the controller checks who may rate what).
+Route::get('/feedback', [ReviewController::class, 'site'])->name('feedback');
+Route::post('/reviews', [ReviewController::class, 'store'])->middleware(['auth', 'verified', 'throttle:10,1'])->name('reviews.store');
 Route::view('/how-it-works', 'how-it-works')->name('how');   // new: the steps for tenants and landlords, in plain words
 
 // Login / logout (login.php, logout.php)
@@ -140,6 +148,7 @@ Route::middleware('role:landlord,sublessor')->prefix('landlord')->name('landlord
     Route::get('/dashboard', [LandlordController::class, 'index'])->name('dashboard');
     Route::get('/maintenance', [MaintenanceController::class, 'index'])->name('maintenance');   // maintenance.php
     Route::get('/tenants', [LandlordTenantController::class, 'page'])->name('tenants');   // new: my current tenants
+    Route::get('/reviews', [ReviewController::class, 'landlord'])->name('reviews');   // new: ratings of my rooms and of me
     Route::get('/applicants', [LandlordTenantController::class, 'applicantsPage'])->name('applicants');   // new: everyone who applied to my rooms
     Route::get('/contract', [LandlordContractController::class, 'template'])->name('contract');   // new: my contract format
     Route::get('/contract/preview', [LandlordContractController::class, 'preview'])->name('contract.preview');
@@ -175,6 +184,7 @@ Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function
     Route::get('/finance', [AdminFinanceController::class, 'index'])->name('finance');   // report.php
     Route::get('/maintenance', [AdminMaintenanceController::class, 'index'])->name('maintenance');   // maintainance.php
     Route::get('/messages', [AdminMessageReportController::class, 'index'])->name('messages');   // new: reported messages
+    Route::get('/feedback', [AdminFeedbackController::class, 'index'])->name('feedback');   // new: ratings and feedback
 
     Route::middleware('verified')->group(function () {
         Route::post('/users/{id}/approve', [AdminDashboardController::class, 'approveUser'])->whereNumber('id')->name('users.approve');
@@ -185,6 +195,7 @@ Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function
         Route::post('/transactions', [AdminFinanceController::class, 'store'])->name('transactions.store');
         Route::post('/transactions/paid', [AdminFinanceController::class, 'markPaid'])->name('transactions.paid');
         Route::post('/maintenance/status', [AdminMaintenanceController::class, 'updateStatus'])->name('maintenance.status');
+        Route::post('/feedback/{id}/delete', [AdminFeedbackController::class, 'destroy'])->whereNumber('id')->name('feedback.delete');
         Route::post('/message-reports/{id}/dismiss', [AdminMessageReportController::class, 'dismiss'])->whereNumber('id')->name('messages.dismiss');
     });
 });

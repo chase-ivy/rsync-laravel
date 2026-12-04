@@ -1,28 +1,9 @@
-// RSYNC landlord Repairs page: the phone switch between New / In progress / Done, and the Reply window.
-// Start work and Mark as done are plain forms (they work without this script).
+// RSYNC landlord Repairs page: the Reply window. Which list shows (New / In progress / Done) is chosen
+// from the Repairs drop-down in the top bar (a plain link with ?status=). Start work and Mark as done are plain forms.
 import './public-nav.js';   // the top bar: account menu, Notices, phone Menu
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-
-// ── Phones: one column at a time ──
-const seg = $('[data-seg]');
-const board = $('.board');
-if (seg && board) {
-    seg.hidden = false;
-    board.classList.add('is-tabbed');
-    const buttons = $$('[data-col]', seg);
-    const choose = (key, focus) => {
-        buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.col === key ? 'true' : 'false'));
-        $$('.col', board).forEach(c => { c.dataset.shown = c.id === 'col-' + key ? '1' : '0'; });
-        if (focus) $('#col-' + key)?.querySelector('.rq, .col-empty')?.scrollIntoView({ block: 'nearest' });
-    };
-    buttons.forEach(b => b.addEventListener('click', () => choose(b.dataset.col, false)));
-    // A link to one request (#repair-12, from a notice) shows its column.
-    const target = location.hash.startsWith('#repair-') ? $(location.hash) : (location.hash === '#col-ok' ? $('#col-ok') : null);
-    const col = target?.closest('.col');
-    if (col) choose(col.id.replace('col-', ''), false);
-}
 
 // ── Reply window ──
 const dlg = $('#replyDialog');

@@ -256,13 +256,20 @@ class LandlordTenantsRepairsTest extends TestCase
         $ip = $this->repair($maria, $room, 'In Progress', 'Leaking faucet <b>now</b>');
         $ip->forceFill(['landlord_note' => 'Plumber on Tuesday.', 'submitted_at' => now()->subDay()->setTime(11, 15)])->save();
 
+        // New list: waiting time, Start work and Reply (no Mark as done yet).
         $this->actingAs($this->landlord)->get('/landlord/maintenance')->assertOk()
             ->assertSee('Waiting 2 days')
+            ->assertSee('Broken door lock')
+            ->assertSeeInOrder(['id="repair-' . $new->request_id . '"', 'Start work', '>Reply<'], false)
+            ->assertDontSee('Mark as done')
+            ->assertSee('name="reply_only" value="1"', false);
+
+        // In progress list: the reply, Mark as done and Edit reply (no Start work).
+        $this->get('/landlord/maintenance?status=In Progress')->assertOk()
             ->assertSee('Sent yesterday, 11:15 AM')
             ->assertSee('Leaking faucet &lt;b&gt;now&lt;/b&gt;', false)
             ->assertSeeInOrder(['id="repair-' . $ip->request_id . '"', 'Your reply', 'Plumber on Tuesday.', 'Mark as done', 'Edit reply'], false)
-            ->assertSeeInOrder(['id="repair-' . $new->request_id . '"', 'Start work', 'Mark as done', '>Reply<'], false)
-            ->assertSee('name="reply_only" value="1"', false);
+            ->assertDontSee('Start work');
     }
 
     // ───────────── Tenant dashboard: a stay that has not started ─────────────
