@@ -504,7 +504,7 @@ class ApplicationMessagesTest extends TestCase
         }
         $this->assertSame(1, MessageReport::count());
 
-        $this->actingAs($admin)->post("/admin/message-reports/{$report->id}/dismiss")->assertRedirect()->assertSessionHas('msg', 'The report was dismissed.');
+        $this->actingAs($admin)->post("/admin/message-reports/{$report->id}/dismiss")->assertRedirect()->assertSessionHas('msg', 'The report was dismissed. The conversation message remains.');
         $this->assertSame(0, MessageReport::count());
         $this->assertSame(1, ApplicationMessage::count());   // the message stays
         $this->actingAs($admin)->post("/admin/message-reports/{$report->id}/dismiss")->assertSessionHas('msg', 'err:That report was already dismissed.');

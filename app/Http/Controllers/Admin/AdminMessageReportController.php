@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminAuditLog;
 use App\Models\MessageReport;
 use App\Support\Pages;
 use Illuminate\Http\RedirectResponse;
@@ -47,10 +48,16 @@ class AdminMessageReportController extends Controller
     }
 
     /** POST /admin/message-reports/{id}/dismiss */
-    public function dismiss(int $id): RedirectResponse
+    public function dismiss(Request $request, int $id): RedirectResponse
     {
-        $deleted = MessageReport::whereKey($id)->delete();
+        $report = MessageReport::with('message')->find($id);
+        if (! $report) {
+            return redirect(Pages::backTo('admin.messages'))->with('msg', 'err:That report was already dismissed.');
+        }
+        $summary = 'Dismissed a report about message #' . ($report->message_id ?? 'unknown') . '.';
+        $report->delete();
+        AdminAuditLog::record($request->user(), 'moderation.report_dismissed', 'message_report', $id, $summary);
 
-        return redirect(Pages::backTo('admin.messages'))->with('msg', $deleted ? 'The report was dismissed.' : 'err:That report was already dismissed.');
+        return redirect(Pages::backTo('admin.messages'))->with('msg', 'The report was dismissed. The conversation message remains.');
     }
 }

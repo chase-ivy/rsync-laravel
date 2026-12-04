@@ -52,7 +52,7 @@ class AccountTabsTest extends TestCase
             'tenant' => [['profile', 'details', 'valid-id', 'password'], 'tenant.payments'],
             'landlord' => [['profile', 'details', 'documents', 'password'], 'landlord.applicants'],
             'sublessor' => [['profile', 'details', 'documents', 'password'], 'landlord.applicants'],
-            'admin' => [['profile', 'details', 'password'], 'admin.finance'],
+            'admin' => [['profile', 'details', 'password'], 'admin.dashboard'],
         ];
         foreach ($cases as $role => [$tabs, $navRoute]) {
             $html = $this->actingAs($this->user($role . '@gmail.com', $role))->get('/account')->assertOk()

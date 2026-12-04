@@ -31,31 +31,50 @@ class ContractDefaults
     public const MAX_CHARS = 5000;
 
     public const TERMS = [
-        'Rent is paid in advance on or before the same day of each month as the start date. Payments are recorded in RSYNC and confirmed by the landlord or admin.',
-        'The room may only be used as a residence by the tenant. The number of occupants must not go over the maximum stated above.',
-        'The tenant keeps the room clean and in good condition and pays for damage caused by the tenant or their guests, except normal wear and tear.',
-        'Repairs are requested through the Maintenance section of RSYNC. The landlord attends to them within a reasonable time.',
-        'The tenant may not sublet the room or transfer this agreement without the landlord\'s written consent.',
-        'Either party who wants to end the agreement before the end date gives at least 30 days\' written notice.',
-        'On leaving, the tenant returns all keys and leaves the room in the condition it was received.',
+        'This is a fixed-term residential lease for the dates shown above. A renewal is not automatic; both parties must agree to any renewal and its terms in writing before the end date.',
+        'The monthly rent, rent due day, advance-payment window, grace period, and any expressly selected late charge are shown in the payment schedule. The tenant should keep receipts and use the payment record in RSYNC.',
+        'Any advance rent is credited to the specific rental month or months stated in this agreement. It is not an additional security deposit.',
+        'The security deposit is separate from rent. It may be applied only to lawful, documented unpaid rent or utilities and tenant-caused damage beyond ordinary wear and tear. It is not automatically forfeited and cannot be treated as final-month rent unless both parties agree in writing.',
+        'After move-out, the landlord will provide an itemized accounting with available receipts or statements and return any undisputed deposit balance within the stated period. A reasonable amount may be held only for a specifically identified bill that has not yet been issued, followed by a final accounting.',
+        'The tenant uses the room as a residence for the approved occupants only. Subletting, assignment, or adding occupants requires the landlord\'s prior written approval.',
+        'The landlord handles ordinary building and system repairs, except where damage was caused by the tenant, occupants, or guests. The tenant reports urgent hazards promptly and does not arrange non-emergency work at the landlord\'s expense without approval.',
+        'At handover, the parties should record the room condition, existing defects, keys and included items in writing, with dated photos where practical. This record helps distinguish pre-existing conditions from later damage.',
+        'The tenant keeps the room reasonably clean and returns keys and included items at move-out. The tenant is not responsible for ordinary wear, aging, or deterioration from normal use.',
+        'The landlord may enter only for a legitimate reason, with reasonable advance notice and at a reasonable time, except in an emergency or where the tenant has consented to a visit.',
+        'The fixed-term rent does not change during the stated term unless mandatory law allows it or both parties agree in writing.',
+        'A request to end the lease early must be in writing and use the notice period stated in this agreement. A request alone does not change the end date or automatically forfeit the deposit; record any agreed early end date and final accounting in writing. Mandatory legal rights and grounds remain unaffected.',
+        'If rent is late, the landlord may send a written notice stating the amount due and how to contact them. The parties may document a payment plan; any further remedy must follow the contract and applicable Philippine law.',
+        'Neither party may change locks, remove belongings, or interrupt essential utilities to force the other party out. Possession disputes must be handled through lawful procedures.',
+        'Notices should be sent to the contact details or email addresses stated in this agreement or later updated in writing. Each party should keep a copy of important notices and payment records.',
+        'The parties should raise concerns in writing and try to resolve them in good faith. Either party may seek help or a remedy through the proper lawful process.',
+        'Any change to this agreement must be written and accepted by both parties. If a clause conflicts with a mandatory law, the mandatory law applies and the remaining clauses continue where possible.',
     ];
 
     public const HOUSE_RULES = [
-        'Quiet hours are from 10:00 PM to 6:00 AM. Be considerate of other boarders.',
-        'Visitors are received only in common areas and must leave by 9:00 PM unless the landlord agrees otherwise.',
-        'Smoking, illegal drugs, gambling and weapons are not allowed on the premises.',
-        'Cooking is allowed only in designated areas. Unplug appliances when not in use and follow fire safety rules.',
-        'Save water and electricity. Report leaks and electrical problems right away.',
-        'Throw away garbage properly and follow the barangay\'s waste segregation schedule.',
+        'Keep noise low during quiet hours from 10:00 PM to 6:00 AM and respect other residents.',
+        'Follow the agreed visitor hours and sign-in requirements for shared spaces.',
+        'Do not smoke or store hazardous or illegal substances in the room or common areas.',
+        'Use cooking areas and electrical appliances safely; do not leave open flames or cooking unattended.',
+        'Report leaks, electrical faults, pests, or safety concerns promptly through the maintenance request page.',
+        'Keep shared kitchens, bathrooms, corridors, and laundry areas clean after use.',
+        'Separate and dispose of waste according to the building and barangay collection instructions.',
+        'Do not alter locks, fixtures, paint, or wiring without the landlord\'s written permission.',
     ];
 
-    /** The standard set of contract terms (no deposit, advance or utilities note). */
+    /** Initial editable terms; landlords must explicitly choose advance, deposit, timing and late-charge settings before assignment. */
     public static function terms(): array
     {
         return [
             'repairs_policy' => self::DEFAULT_REPAIRS,
             'deposit' => null,
+            'deposit_months' => null,
             'advance_months' => null,
+            'early_payment_days' => null,
+            'grace_period_days' => null,
+            'late_fee_type' => null,
+            'late_fee_value' => 0,
+            'deposit_return_days' => null,
+            'termination_notice_days' => null,
             'utilities_note' => null,
             'terms' => self::TERMS,
             'house_rules' => self::HOUSE_RULES,

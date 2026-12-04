@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Admin\AdminTenantController;
+use App\Support\ContractCode;
 use App\Models\ContractTemplate;
 use App\Models\Room;
 use App\Models\Tenancy;
@@ -94,7 +94,7 @@ class LandlordContractController extends Controller
 
         return view('landlord.contract-edit', [
             'contract' => $tenancy,
-            'code' => AdminTenantController::code($tenancy->tenant_id),
+            'code' => ContractCode::forTenancy($tenancy->tenant_id),
             'terms' => $terms,
             'standard' => $request->boolean('standard'),
         ]);
@@ -121,8 +121,10 @@ class LandlordContractController extends Controller
             'end_date.after' => 'The end date must be after the start date (' . Carbon::parse($start)->format('M j, Y') . ').',
         ]);
         $data = $this->validateTerms($request);
+        $monthlyRent = round((float) $extra['monthly_rent'], 2);
+        $data['deposit'] = round($monthlyRent * (int) $data['deposit_months'], 2);
         $new = $data + [
-            'monthly_rent' => round((float) $extra['monthly_rent'], 2),
+            'monthly_rent' => $monthlyRent,
             'end_date' => $extra['end_date'],
         ];
 
@@ -140,7 +142,7 @@ class LandlordContractController extends Controller
             ContractTemplate::updateOrCreate(['user_id' => $request->user()->user_id], $data);
         }
 
-        $code = AdminTenantController::code($tenancy->tenant_id);
+        $code = ContractCode::forTenancy($tenancy->tenant_id);
         if (! $changed) {
             return redirect()->route('landlord.tenants')
                 ->with('msg', "Contract {$code} was saved. Nothing in the agreement changed, so the tenant was not notified.");
@@ -170,31 +172,69 @@ class LandlordContractController extends Controller
 
         $data = $request->validate([
             'repairs_policy' => ['required', 'string', Rule::in(array_keys(ContractDefaults::REPAIRS))],
-            'deposit' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
-            'advance_months' => ['nullable', 'integer', 'min:0', 'max:12'],
+            'deposit_months' => ['required', 'integer', 'min:0', 'max:12'],
+            'advance_months' => ['required', 'integer', 'min:0', 'max:12'],
+            'early_payment_days' => ['required', 'integer', 'min:0', 'max:30'],
+            'grace_period_days' => ['required', 'integer', 'min:0', 'max:15'],
+            'late_fee_type' => ['required', 'string', Rule::in(['none', 'fixed', 'percent'])],
+            'late_fee_value' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'deposit_return_days' => ['required', 'integer', 'in:15,30,45,60'],
+            'termination_notice_days' => ['required', 'integer', 'in:30,60,90'],
             'utilities_note' => ['nullable', 'string', 'max:255'],
             'terms' => ['nullable', 'string', 'max:' . ContractDefaults::MAX_CHARS, $lineLimit],
             'house_rules' => ['nullable', 'string', 'max:' . ContractDefaults::MAX_CHARS, $lineLimit],
         ], [
             'repairs_policy.required' => 'Please choose who pays for repairs and damages.',
             'repairs_policy.in' => 'Please choose one of the options for repairs and damages.',
-            'deposit.numeric' => 'The security deposit must be a number.',
-            'deposit.min' => 'The security deposit cannot be negative.',
-            'deposit.max' => 'The security deposit looks too high. Please check it.',
+            'deposit_months.required' => 'Choose a security-deposit option, including no deposit if that is your agreement.',
+            'deposit_months.integer' => 'Choose a whole number of deposit months.',
+            'deposit_months.min' => 'Deposit months cannot be negative.',
+            'deposit_months.max' => 'Deposit months can be at most 12.',
+            'advance_months.required' => 'Choose an advance-rent option, including no advance if that is your agreement.',
             'advance_months.integer' => 'Advance months must be a whole number.',
             'advance_months.min' => 'Advance months cannot be negative.',
             'advance_months.max' => 'Advance months can be at most 12.',
+            'early_payment_days.required' => 'Choose how many days early rent may be paid.',
+            'early_payment_days.max' => 'The early-payment window can be at most 30 days.',
+            'grace_period_days.required' => 'Choose the rent grace period.',
+            'grace_period_days.max' => 'The grace period can be at most 15 days.',
+            'late_fee_type.required' => 'Choose whether this agreement has a late charge.',
+            'late_fee_type.in' => 'Choose no late charge, a fixed charge, or a percentage charge.',
+            'late_fee_value.numeric' => 'The late-charge amount must be a number.',
+            'late_fee_value.min' => 'The late-charge amount cannot be negative.',
+            'deposit_return_days.required' => 'Choose when the deposit accounting will be completed.',
+            'termination_notice_days.required' => 'Choose the written notice period for a requested early termination.',
             'utilities_note.max' => 'Please keep the utilities note to 255 characters or fewer.',
             'terms.max' => 'Please keep the terms to ' . ContractDefaults::MAX_CHARS . ' characters or fewer.',
             'house_rules.max' => 'Please keep the house rules to ' . ContractDefaults::MAX_CHARS . ' characters or fewer.',
         ]);
 
+        if (($data['late_fee_type'] ?? 'none') !== 'none' && (float) ($data['late_fee_value'] ?? 0) <= 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'late_fee_value' => 'Enter a positive late-charge amount, or choose no late charge.',
+            ]);
+        }
+        if (($data['late_fee_type'] ?? 'none') === 'percent' && (float) ($data['late_fee_value'] ?? 0) > 100) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'late_fee_value' => 'A late-charge percentage cannot be more than 100%.',
+            ]);
+        }
+
+
         $note = trim((string) ($data['utilities_note'] ?? ''));
 
         return [
             'repairs_policy' => $data['repairs_policy'],
-            'deposit' => isset($data['deposit']) ? round((float) $data['deposit'], 2) : null,
-            'advance_months' => isset($data['advance_months']) ? (int) $data['advance_months'] : null,
+            // The monetary deposit is calculated from this contract's rent when a tenancy is created/edited.
+            'deposit' => null,
+            'deposit_months' => (int) $data['deposit_months'],
+            'advance_months' => (int) $data['advance_months'],
+            'early_payment_days' => (int) $data['early_payment_days'],
+            'grace_period_days' => (int) $data['grace_period_days'],
+            'late_fee_type' => $data['late_fee_type'],
+            'late_fee_value' => $data['late_fee_type'] === 'none' ? 0 : round((float) ($data['late_fee_value'] ?? 0), 2),
+            'deposit_return_days' => (int) $data['deposit_return_days'],
+            'termination_notice_days' => (int) $data['termination_notice_days'],
             'utilities_note' => $note !== '' ? $note : null,
             'terms' => ContractDefaults::toLines($data['terms'] ?? ''),
             'house_rules' => ContractDefaults::toLines($data['house_rules'] ?? ''),
@@ -211,7 +251,14 @@ class LandlordContractController extends Controller
             'end_date' => (string) ($t['end_date'] ?? ''),
             'repairs_policy' => (string) ($t['repairs_policy'] ?? ''),
             'deposit' => $money($t['deposit'] ?? null),
+            'deposit_months' => isset($t['deposit_months']) ? (int) $t['deposit_months'] : null,
             'advance_months' => isset($t['advance_months']) ? (int) $t['advance_months'] : null,
+            'early_payment_days' => isset($t['early_payment_days']) ? (int) $t['early_payment_days'] : null,
+            'grace_period_days' => isset($t['grace_period_days']) ? (int) $t['grace_period_days'] : null,
+            'late_fee_type' => (string) ($t['late_fee_type'] ?? 'none'),
+            'late_fee_value' => $money($t['late_fee_value'] ?? 0),
+            'deposit_return_days' => isset($t['deposit_return_days']) ? (int) $t['deposit_return_days'] : null,
+            'termination_notice_days' => isset($t['termination_notice_days']) ? (int) $t['termination_notice_days'] : null,
             'utilities_note' => filled($t['utilities_note'] ?? null) ? (string) $t['utilities_note'] : null,
             'terms' => array_values((array) ($t['terms'] ?? [])),
             'house_rules' => array_values((array) ($t['house_rules'] ?? [])),

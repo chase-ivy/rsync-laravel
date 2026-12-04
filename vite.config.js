@@ -23,8 +23,6 @@ export default defineConfig({
                 'resources/js/landlord-dashboard.js',
                 'resources/css/maintenance.css',  // RSYNC maintenance page
                 'resources/css/admin.css',        // RSYNC admin pages
-                'resources/js/admin-dashboard.js',
-                'resources/js/admin-tenants.js',
                 'resources/css/account.css',   // RSYNC Account page (tabs)
                 'resources/js/account.js',     // RSYNC Account page: tabs + file buttons
                 'resources/css/contract.css',  // RSYNC printable rental agreement

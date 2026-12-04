@@ -2,10 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\AdminDashboardController;
-use App\Http\Controllers\Admin\AdminFinanceController;
-use App\Http\Controllers\Admin\AdminMaintenanceController;
 use App\Http\Controllers\Admin\AdminMessageReportController;
-use App\Http\Controllers\Admin\AdminTenantController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
@@ -13,6 +10,8 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\ContractController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LandlordContractController;
+use App\Http\Controllers\LandlordFinanceController;
+use App\Http\Controllers\LandlordTransactionController;
 use App\Http\Controllers\LandlordController;
 use App\Http\Controllers\LandlordTenantController;
 use App\Http\Controllers\MaintenanceController;
@@ -23,6 +22,8 @@ use App\Http\Controllers\RoomController;
 use App\Http\Controllers\TenantApplicationController;
 use App\Http\Controllers\TenantDashboardController;
 use App\Http\Controllers\TenantRequestController;
+use App\Http\Controllers\TenantBillController;
+use App\Http\Controllers\MaintenancePhotoController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
@@ -53,7 +54,7 @@ Route::get('/register', [RegisterController::class, 'show'])->name('register');
 Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
 
 // Email verification (new feature). The link in the email works even when not logged in.
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
     Route::post('/email/verification-notification', [EmailVerificationController::class, 'send'])
         ->middleware('throttle:6,1')->name('verification.send');
@@ -61,8 +62,8 @@ Route::middleware('auth')->group(function () {
 Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
     ->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
 
-// Account page: details, email verification and password in one place. Any logged-in user.
-Route::middleware('auth')->group(function () {
+// Account page: details, email verification and password in one place. Any active logged-in user.
+Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/account', [AccountController::class, 'show'])->name('account');
     Route::post('/account/password', [AccountController::class, 'updatePassword'])->middleware('throttle:6,1')->name('account.password');
     Route::get('/account/permit/{id}', [AccountController::class, 'permit'])->whereNumber('id')->name('account.permit.show');   // owner or admin only
@@ -83,7 +84,7 @@ Route::middleware('auth')->group(function () {
 // New: messages about one application, between the tenant who applied and the room's landlord (JSON).
 // Only those two people get an answer (checked in the controller); sending and reporting need a verified email.
 // Also about one running contract (/messages/tenancy/{tenancy}): only its tenant and the room's owner.
-Route::middleware('auth')->prefix('messages')->name('messages.')->group(function () {
+Route::middleware(['auth', 'account.active'])->prefix('messages')->name('messages.')->group(function () {
     Route::get('/tenancy/{tenancy}', [MessageController::class, 'tenancyIndex'])->whereNumber('tenancy')->middleware('throttle:120,1')->name('tenancy.index');
     Route::get('/{application}', [MessageController::class, 'index'])->whereNumber('application')->middleware('throttle:120,1')->name('index');
     Route::middleware('verified')->group(function () {
@@ -94,14 +95,14 @@ Route::middleware('auth')->prefix('messages')->name('messages.')->group(function
 });
 
 // New: the bell in the top bar. Only the person's own notices; the list is loaded when the bell opens (JSON).
-Route::middleware('auth')->prefix('notices')->name('notices.')->group(function () {
+Route::middleware(['auth', 'account.active'])->prefix('notices')->name('notices.')->group(function () {
     Route::get('/', [NoticeController::class, 'index'])->middleware('throttle:60,1')->name('index');
     Route::post('/read', [NoticeController::class, 'readAll'])->middleware('throttle:30,1')->name('read');
     Route::get('/{id}', [NoticeController::class, 'open'])->where('id', '[0-9a-fA-F-]{36}')->name('open');   // marks it read, then goes to its page
 });
 
 // Printable rental agreement: the tenant, the room's landlord and admins (checked in the controller).
-Route::get('/contracts/{tenancy}', [ContractController::class, 'show'])->middleware('auth')->whereNumber('tenancy')->name('contracts.show');
+Route::get('/contracts/{tenancy}', [ContractController::class, 'show'])->middleware(['auth', 'account.active'])->whereNumber('tenancy')->name('contracts.show');
 // The tenant of the contract accepts it ("I agree"); checked again in the controller.
 Route::post('/contracts/{tenancy}/accept', [ContractController::class, 'accept'])->middleware(['role:tenant', 'verified', 'throttle:10,1'])->whereNumber('tenancy')->name('contracts.accept');
 
@@ -118,6 +119,9 @@ Route::middleware('role:tenant')->group(function () {
     Route::get('/tenant/dashboard', [TenantDashboardController::class, 'index'])->name('tenant.dashboard');   // tenant_dashboard.php: My room
     // New: the tenant's own pages (top tabs Payments, Repairs, Applications).
     Route::get('/tenant/payments', [TenantDashboardController::class, 'payments'])->name('tenant.payments');
+    Route::get('/tenant/payment-history', [TenantDashboardController::class, 'paymentHistory'])->name('tenant.payment-history');
+    Route::get('/tenant/maintenance', [TenantDashboardController::class, 'maintenance'])->name('tenant.maintenance');
+    Route::get('/tenant/bills', [TenantBillController::class, 'tenantIndex'])->name('tenant.bills');
     Route::get('/tenant/repairs', [TenantDashboardController::class, 'repairs'])->name('tenant.repairs');
     Route::get('/tenant/applications', [TenantDashboardController::class, 'applications'])->name('tenant.applications');
 
@@ -139,6 +143,7 @@ Route::middleware('role:tenant')->group(function () {
 Route::middleware('role:landlord,sublessor')->prefix('landlord')->name('landlord.')->group(function () {
     Route::get('/dashboard', [LandlordController::class, 'index'])->name('dashboard');
     Route::get('/maintenance', [MaintenanceController::class, 'index'])->name('maintenance');   // maintenance.php
+    Route::get('/bills', [TenantBillController::class, 'landlordIndex'])->name('bills');
     Route::get('/tenants', [LandlordTenantController::class, 'page'])->name('tenants');   // new: my current tenants
     Route::get('/applicants', [LandlordTenantController::class, 'applicantsPage'])->name('applicants');   // new: everyone who applied to my rooms
     Route::get('/contract', [LandlordContractController::class, 'template'])->name('contract');   // new: my contract format
@@ -146,8 +151,22 @@ Route::middleware('role:landlord,sublessor')->prefix('landlord')->name('landlord
     Route::get('/contracts/{tenancy}/edit', [LandlordContractController::class, 'edit'])->whereNumber('tenancy')->name('contracts.edit');
 
     Route::middleware('verified')->group(function () {
+        Route::get('/payments', [LandlordFinanceController::class, 'index'])->name('finance');
+        Route::get('/payments/print', [LandlordFinanceController::class, 'print'])->name('finance.print');
+        Route::get('/payments/export.pdf', [LandlordFinanceController::class, 'downloadPdf'])->name('finance.export.pdf');
+        Route::get('/payments/export.csv', [LandlordFinanceController::class, 'downloadCsv'])->name('finance.export.csv');
+        Route::post('/payments/{payment}/verify', [LandlordFinanceController::class, 'verify'])->whereNumber('payment')->name('payments.verify');
+        Route::get('/transactions', [LandlordTransactionController::class, 'index'])->name('transactions');
+        Route::get('/transactions/print', [LandlordTransactionController::class, 'print'])->name('transactions.print');
+        Route::get('/transactions/export.pdf', [LandlordTransactionController::class, 'downloadPdf'])->name('transactions.export.pdf');
+        Route::get('/transactions/export.csv', [LandlordTransactionController::class, 'downloadCsv'])->name('transactions.export.csv');
+        Route::post('/transactions', [LandlordTransactionController::class, 'store'])->name('transactions.store');
+        Route::post('/transactions/{transaction}/paid', [LandlordTransactionController::class, 'markPaid'])->where('transaction', '[0-9]{6}-RM[0-9]+')->name('transactions.paid');
+
         Route::post('/rooms', [LandlordController::class, 'store'])->name('rooms.store');
         Route::post('/maintenance/status', [MaintenanceController::class, 'updateStatus'])->name('maintenance.status');
+        Route::post('/bills', [TenantBillController::class, 'store'])->name('bills.store');
+        Route::post('/bills/{bill}/paid', [TenantBillController::class, 'markPaid'])->whereNumber('bill')->name('bills.paid');
         Route::post('/rooms/update', [LandlordController::class, 'update'])->name('rooms.update');
         Route::post('/rooms/delete', [LandlordController::class, 'destroy'])->name('rooms.delete');
         Route::post('/rooms/images', [LandlordController::class, 'images'])->name('rooms.images');
@@ -168,26 +187,30 @@ Route::middleware('role:landlord,sublessor')->prefix('landlord')->name('landlord
     });
 });
 
-// Admin (admin_dashboard.php). Only admins; actions need a verified email.
+// Admin is for platform operations, not landlord financial/property reporting.
 Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
-    Route::get('/tenants', [AdminTenantController::class, 'index'])->name('tenants');   // tenants.php
-    Route::get('/finance', [AdminFinanceController::class, 'index'])->name('finance');   // report.php
-    Route::get('/maintenance', [AdminMaintenanceController::class, 'index'])->name('maintenance');   // maintainance.php
-    Route::get('/messages', [AdminMessageReportController::class, 'index'])->name('messages');   // new: reported messages
+    Route::get('/messages', [AdminMessageReportController::class, 'index'])->name('messages');
 
     Route::middleware('verified')->group(function () {
         Route::post('/users/{id}/approve', [AdminDashboardController::class, 'approveUser'])->whereNumber('id')->name('users.approve');
         Route::post('/users/{id}/reject', [AdminDashboardController::class, 'rejectUser'])->whereNumber('id')->name('users.reject');
-        Route::post('/payments/{id}/verify', [AdminDashboardController::class, 'verifyPayment'])->whereNumber('id')->name('payments.verify');
-        Route::post('/contracts/update', [AdminTenantController::class, 'updateContract'])->name('contracts.update');
-        Route::post('/contracts/status', [AdminTenantController::class, 'updateStatus'])->name('contracts.status');
-        Route::post('/transactions', [AdminFinanceController::class, 'store'])->name('transactions.store');
-        Route::post('/transactions/paid', [AdminFinanceController::class, 'markPaid'])->name('transactions.paid');
-        Route::post('/maintenance/status', [AdminMaintenanceController::class, 'updateStatus'])->name('maintenance.status');
+        Route::post('/users/{id}/suspend', [AdminDashboardController::class, 'suspendAccount'])->whereNumber('id')->name('users.suspend');
+        Route::post('/users/{id}/resume', [AdminDashboardController::class, 'resumeAccount'])->whereNumber('id')->name('users.resume');
         Route::post('/message-reports/{id}/dismiss', [AdminMessageReportController::class, 'dismiss'])->whereNumber('id')->name('messages.dismiss');
     });
+
+    // Old admin URLs no longer expose operational reporting or tenancy-management tools.
+    Route::get('/tenants', fn () => redirect()->route('admin.dashboard'))->name('tenants');
+    Route::get('/finance', fn () => redirect()->route('admin.dashboard'))->name('finance');
+    Route::get('/maintenance', fn () => redirect()->route('admin.dashboard'))->name('maintenance');
+    Route::get('/transactions/export.pdf', fn () => redirect()->route('admin.dashboard'))->name('transactions.export.pdf');
+    Route::get('/transactions/print', fn () => redirect()->route('admin.dashboard'))->name('transactions.print');
+    Route::get('/transactions/export.csv', fn () => redirect()->route('admin.dashboard'))->name('transactions.export.csv');
+    Route::get('/transactions/{path?}', fn () => redirect()->route('admin.dashboard'))->where('path', '.*');
 });
+
+Route::get('/maintenance-requests/{requestId}/photo', [MaintenancePhotoController::class, 'show'])->middleware(['auth', 'account.active'])->whereNumber('requestId')->name('maintenance.photo');
 
 // Old addresses keep working (bookmarks, old links).
 Route::permanentRedirect('/index.php', '/');
@@ -198,9 +221,9 @@ Route::get('/rooms.php', function (Request $request) {
 Route::get('/room_detail.php', fn (Request $request) => redirect()->route('rooms.show', (int) $request->query('id', 0), 301));
 Route::get('/tenant_dashboard.php', fn () => redirect()->route('tenant.dashboard', [], 301));
 Route::get('/landlord_dashboard.php', fn () => redirect()->route('landlord.dashboard', [], 301));
-Route::get('/report.php', fn () => redirect()->route('admin.finance', [], 301));
-Route::get('/maintainance.php', fn () => redirect()->route('admin.maintenance', [], 301));
-Route::get('/tenants.php', fn () => redirect()->route('admin.tenants', [], 301));
+Route::get('/report.php', fn (Request $request) => redirect()->route($request->user()?->isOwner() ? 'landlord.transactions' : ($request->user()?->role === 'admin' ? 'admin.dashboard' : 'login')));
+Route::get('/maintainance.php', fn (Request $request) => redirect()->route($request->user()?->isOwner() ? 'landlord.maintenance' : ($request->user()?->role === 'admin' ? 'admin.dashboard' : 'login')));
+Route::get('/tenants.php', fn (Request $request) => redirect()->route($request->user()?->isOwner() ? 'landlord.tenants' : ($request->user()?->role === 'admin' ? 'admin.dashboard' : 'login')));
 Route::get('/admin_dashboard.php', fn () => redirect()->route('admin.dashboard', [], 301));
 Route::get('/maintenance.php', fn () => redirect()->route('landlord.maintenance', [], 301));
 Route::permanentRedirect('/login.php', '/login');

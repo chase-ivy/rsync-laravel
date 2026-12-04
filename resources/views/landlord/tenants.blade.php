@@ -47,6 +47,7 @@ data-url-remove="{{ route('landlord.tenants.remove') }}"
                 @if ($notAccepted) · {{ $plural($notAccepted, 'contract', 'contracts') }} not accepted yet @endif
             </p>
         </div>
+        <a class="btn btn-dark" href="{{ route('landlord.bills') }}"><i class="bx bx-receipt" aria-hidden="true"></i>Manage bills</a>
     </div>
 
     @if ($msg)
@@ -155,7 +156,7 @@ data-url-remove="{{ route('landlord.tenants.remove') }}"
                                 </tbody>
                             </table>
                         @endif
-                        <p class="hint">Payment status on the contract: <b>{{ $rentWord[$pay] ?? $pay }}</b>. {{ $r->nextDue ? 'Next rent is due ' . $r->nextDue->format('M j, Y') . '.' : 'No more rent is due under this contract.' }} The RSYNC admin confirms payments.</p>
+                        <p class="hint">Payment status on the contract: <b>{{ $rentWord[$pay] ?? $pay }}</b>. {{ $r->nextDue ? 'Next rent is due ' . $r->nextDue->format('M j, Y') . '.' : 'No more rent is due under this contract.' }} Your landlord payment records are available from Payments & reports.</p>
                     </template>
                     <template id="tpl-contact-{{ $id }}">
                         <dl class="kv">

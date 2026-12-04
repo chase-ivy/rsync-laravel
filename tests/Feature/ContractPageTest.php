@@ -50,7 +50,7 @@ class ContractPageTest extends TestCase
         [$contract, $tenant] = $this->contract();
 
         $this->actingAs($tenant)->get(route('contracts.show', $contract->tenant_id))->assertOk()
-            ->assertSee('Boarding House Rental Agreement')
+            ->assertSee('Residential Lease Agreement')
             ->assertSee('C' . str_pad((string) $contract->tenant_id, 3, '0', STR_PAD_LEFT))
             ->assertSee('Lando Landlord')
             ->assertSee('09171112222')
@@ -99,7 +99,7 @@ class ContractPageTest extends TestCase
 
         $this->actingAs($tenant)->get('/tenant/dashboard')->assertSee($url)->assertSee('Review and accept your contract');
         $this->actingAs($landlord)->get('/landlord/tenants')->assertSee($url)->assertSee('Contract');
-        $this->actingAs($this->user('a@gmail.com', 'admin', 'Admin'))->get('/admin/tenants')->assertSee($url);
+        $this->actingAs($this->user('a@gmail.com', 'admin', 'Admin'))->get('/admin/tenants')->assertRedirect(route('admin.dashboard'));
     }
 
     public function test_missing_details_show_blank_lines_instead_of_errors(): void

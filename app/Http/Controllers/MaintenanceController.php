@@ -34,7 +34,7 @@ class MaintenanceController extends Controller
         $ownRequests = fn () => MaintenanceRequest::whereHas(
             'room', fn ($q) => $q->where('owner_id', $request->user()->user_id)
         );
-        $columns = ['request_id', 'tenant_id', 'room_id', 'description', 'status', 'submitted_at', 'resolved_at', 'landlord_note'];
+        $columns = ['request_id', 'tenant_id', 'room_id', 'description', 'status', 'submitted_at', 'resolved_at', 'landlord_note', 'photo_path'];
         $with = ['room:room_id,room_name', 'tenant:user_id,name,contact_number'];
 
         // ?status=... picks the column shown first on phones (old filter links keep working).

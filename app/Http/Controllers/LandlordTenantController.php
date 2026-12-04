@@ -47,12 +47,11 @@ class LandlordTenantController extends Controller
 
         $unread = MessageThread::unreadCounts($me, $tenancies->pluck('tenant_id'), asLandlord: true, kind: MessageThread::TENANCY);
 
-        // Payments the tenant recorded during the stay (shown under More → Payments; the admin confirms them).
-        $payments = $tenancies->isEmpty() ? collect() : \App\Models\Payment::whereIn('user_id', $tenancies->pluck('user_id')->unique())
-            ->where('date', '>=', $tenancies->min(fn ($t) => $t->start_date?->toDateString()) ?? '2000-01-01')
+        // Payments are linked to an exact tenancy so one landlord never sees another landlord's records.
+        $payments = $tenancies->isEmpty() ? collect() : \App\Models\Payment::whereIn('tenancy_id', $tenancies->pluck('tenant_id'))
             ->orderByDesc('date')->orderByDesc('payment_id')
-            ->get(['payment_id', 'user_id', 'amount', 'date', 'status'])
-            ->groupBy('user_id');
+            ->get(['payment_id', 'user_id', 'tenancy_id', 'amount', 'date', 'status'])
+            ->groupBy('tenancy_id');
 
         $today = now('Asia/Manila')->startOfDay();
         $byRoom = $tenancies->groupBy('room_id');
@@ -66,9 +65,7 @@ class LandlordTenantController extends Controller
                     'stay' => $t->stayStatus($today),
                     'unread' => (int) ($unread[$t->tenant_id] ?? 0),
                     'nextDue' => $t->nextRentDue($today),
-                    'payments' => ($payments[$t->user_id] ?? collect())
-                        ->filter(fn ($p) => $p->date && $t->start_date && $p->date->gte($t->start_date) && (! $t->end_date || $p->date->lte($t->end_date->copy()->addMonth())))
-                        ->values(),
+                    'payments' => ($payments[$t->tenant_id] ?? collect())->values(),
                 ];
             })->values(),
         ]);
@@ -114,6 +111,11 @@ class LandlordTenantController extends Controller
         $end = (string) $request->input('end_date', '');
 
         $owner = $request->user();
+        $policy = ContractTemplate::where('user_id', $owner->user_id)->first();
+        $requiredPolicyFields = ['advance_months', 'deposit_months', 'early_payment_days', 'grace_period_days', 'late_fee_type', 'deposit_return_days', 'termination_notice_days'];
+        if (! $policy || collect($requiredPolicyFields)->contains(fn ($field) => $policy->{$field} === null)) {
+            return $this->error('Before assigning a tenant, complete and save each required choice on your Rental contract page.');
+        }
 
         // The transaction answers with an error, or with the new contract.
         $result = DB::transaction(function () use ($room, $tenant, $start, $end, $owner, $applied) {
@@ -144,6 +146,12 @@ class LandlordTenantController extends Controller
             // so changing the room price or the template later doesn't change this contract.
             // Rent: the room price for "per person" rooms; for "whole room" prices, the price split
             // by the room's capacity (see Room::perPersonRent()), so it stays the same when roommates come or go.
+            $monthlyRent = round((float) $room->perPersonRent(), 2);
+            $contractTerms = ContractTemplate::termsFor($owner);
+            // Store the selected month count and a money snapshot; later room/template edits cannot change the signed amount.
+            if (isset($contractTerms['deposit_months'])) {
+                $contractTerms['deposit'] = round($monthlyRent * (int) $contractTerms['deposit_months'], 2);
+            }
             $tenancy = Tenancy::create([
                 'user_id' => $tenant->user_id,
                 'room_id' => $room->room_id,
@@ -151,8 +159,8 @@ class LandlordTenantController extends Controller
                 'start_date' => $start,
                 'end_date' => $end,
                 'status' => 'Active',
-                'monthly_rent' => $room->perPersonRent(),
-            ] + ContractTemplate::termsFor($owner));
+                'monthly_rent' => $monthlyRent,
+            ] + $contractTerms);
 
             $room->update(['status' => $current + 1 >= $room->max_occupants ? 'Occupied' : 'Available']);
 

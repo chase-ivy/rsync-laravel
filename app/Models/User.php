@@ -49,6 +49,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'age' => 'integer',
             'verified' => 'boolean',
+            'account_suspended_at' => 'datetime',
             'verification_rejected_at' => 'datetime',
             'business_permit_uploaded_at' => 'datetime',
             'fire_safety_certificate_uploaded_at' => 'datetime',
@@ -186,11 +187,12 @@ class User extends Authenticatable implements MustVerifyEmail
         return implode('', $letters) ?: '?';
     }
 
-    /** Users the admin may approve or reject: not admins, and landlords only once they uploaded a business permit. */
+    /** Only landlords/sublessors enter manual platform verification; tenants verify their email themselves. */
     public function scopeReviewable(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
     {
-        return $query->where('role', '!=', 'admin')
-            ->where(fn ($q) => $q->where('role', '!=', 'landlord')->orWhereNotNull('business_permit'));
+        return $query->whereIn('role', ['landlord', 'sublessor'])
+            ->whereNotNull('business_permit')
+            ->whereNotNull('email_verified_at');
     }
 
     /** Business permit review: none (not uploaded), pending, approved or rejected. */

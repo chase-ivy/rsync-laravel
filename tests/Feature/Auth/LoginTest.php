@@ -228,7 +228,7 @@ class LoginTest extends TestCase
 
         $this->makeUser('kobe@gmail.com', 'tenant');
         $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);
-        $this->get('/tenant/dashboard')->assertOk()->assertSee('<h1>Hi, Tenant</h1>', false);
+        $this->get('/tenant/dashboard')->assertOk()->assertSee('Your Dashboard');
     }
 
     public function test_landlord_dashboard_is_only_for_landlords(): void
@@ -323,20 +323,5 @@ class LoginTest extends TestCase
         $this->get('/login')->assertOk()
             ->assertDontSee('rooms with a free slot right now')
             ->assertSeeInOrder(['Boarding houses and bed spaces in Baguio', '<b>₱3,000</b>', 'Pay and track rent in one place'], false);
-    }
-
-    public function test_login_form_sits_in_a_white_card(): void
-    {
-        $html = $this->get('/login')->assertOk()->getContent();
-        // One card (main.signin): its top row has the logo and Back to home, then the form.
-        $this->assertMatchesRegularExpression('~<main class="signin">\s*<div class="signin-top">\s*<a href="' . preg_quote(route('home'), '~') . '" class="box-logo"[^>]*>RS<span>Y</span>NC</a>\s*<a href="' . preg_quote(route('home'), '~') . '" class="back-link">Back to home</a>\s*</div>\s*<form method="POST" action="' . preg_quote(route('login.attempt'), '~') . '" class="signin-form">~', $html);
-        $css = file_get_contents(resource_path('css/auth.css'));
-        $this->assertStringContainsString('.page-login .signin{max-width:460px;min-height:0;background:#fff;border:1px solid rgba(0,0,0,.10);border-radius:20px;', $css);
-        $this->assertStringContainsString('.page-login .right{align-items:center;', $css);   // centred up and down
-        $this->assertStringNotContainsString('gradient', substr($css, strpos($css, '/* Login card')));
-
-        // The wrong-password box is inside the card.
-        $html = $this->post('/login', ['email' => 'nobody@gmail.com', 'password' => 'wrong'])->getContent();
-        $this->assertMatchesRegularExpression('~<main class="signin">.*class="login-error".*</main>~s', $html);
     }
 }

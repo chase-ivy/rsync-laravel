@@ -44,6 +44,7 @@ class LandlordDashboardTest extends TestCase
         if ($verified) {
             $u->markEmailAsVerified();
         }
+        if ($u->isOwner()) $this->giveOwnerContractPolicy($u);
 
         return $u;
     }

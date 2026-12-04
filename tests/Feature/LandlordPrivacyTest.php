@@ -24,6 +24,7 @@ class LandlordPrivacyTest extends TestCase
     {
         $u = User::create(['name' => $name ?? ucfirst(strtok($email, '@')), 'age' => 30, 'email' => $email, 'password' => Hash::make('x'), 'role' => $role]);
         $u->markEmailAsVerified();
+        if ($u->isOwner()) $this->giveOwnerContractPolicy($u);
 
         return $u;
     }
@@ -85,7 +86,12 @@ class LandlordPrivacyTest extends TestCase
 
         $ok = $this->user('ana@gmail.com', 'tenant');
         RoomApplication::create(['user_id' => $ok->user_id, 'room_id' => $room->room_id, 'status' => 'Verified', 'applied_at' => now()]);
+        RoomApplication::create(['user_id' => $ok->user_id, 'room_id' => $otherRoom->room_id, 'status' => 'Verified', 'applied_at' => now()]);
         $this->assign($me, $room, $ok)->assertExactJson(['status' => 'success']);
+        $this->assign($me, $otherRoom, $ok)->assertExactJson([
+            'status' => 'error', 'message' => 'Ana already has a room (Room 1). Remove them there first.',
+        ]);
+        $this->assertSame(1, Tenancy::where('user_id', $ok->user_id)->where('status', 'Active')->count());
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ContractTemplate;
+use App\Models\Room;
 use App\Models\User;
 use App\Support\ContractDefaults;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,8 +31,14 @@ class LandlordContractTemplateTest extends TestCase
     {
         return array_merge([
             'repairs_policy' => 'tenant',
-            'deposit' => '3000',
+            'deposit_months' => '1',
             'advance_months' => '1',
+            'early_payment_days' => '7',
+            'grace_period_days' => '5',
+            'late_fee_type' => 'none',
+            'late_fee_value' => '0',
+            'deposit_return_days' => '30',
+            'termination_notice_days' => '30',
             'utilities_note' => 'Electricity is sub-metered and paid monthly.',
             'terms' => "  Rent is due every 5th.  \n\n\nNo subletting.\n   \n",
             'house_rules' => "Quiet after 10 PM.\r\nNo pets.",
@@ -93,7 +100,8 @@ class LandlordContractTemplateTest extends TestCase
 
         $t = ContractTemplate::where('user_id', $me->user_id)->first();
         $this->assertSame('tenant', $t->repairs_policy);
-        $this->assertSame(3000.0, $t->deposit);
+        $this->assertNull($t->deposit); // deposit is calculated from each contract's rent
+        $this->assertSame(1, $t->deposit_months);
         $this->assertSame(1, $t->advance_months);
         $this->assertSame(['Rent is due every 5th.', 'No subletting.'], $t->terms);
         $this->assertSame(['Quiet after 10 PM.', 'No pets.'], $t->house_rules);
@@ -105,12 +113,13 @@ class LandlordContractTemplateTest extends TestCase
             ->assertDontSee('You are using the standard format');
 
         // Saving again updates the same row.
-        $this->actingAs($me)->post('/landlord/contract', $this->form(['repairs_policy' => 'shared', 'deposit' => '', 'advance_months' => '', 'utilities_note' => '  ']));
+        $this->actingAs($me)->post('/landlord/contract', $this->form(['repairs_policy' => 'shared', 'deposit_months' => '0', 'advance_months' => '0', 'utilities_note' => '  ']));
         $t->refresh();
         $this->assertSame(1, ContractTemplate::count());
         $this->assertSame('shared', $t->repairs_policy);
         $this->assertNull($t->deposit);
-        $this->assertNull($t->advance_months);
+        $this->assertSame(0, $t->deposit_months);
+        $this->assertSame(0, $t->advance_months);
         $this->assertNull($t->utilities_note);
     }
 
@@ -133,8 +142,8 @@ class LandlordContractTemplateTest extends TestCase
         $post(['repairs_policy' => 'nobody'])->assertRedirect('/landlord/contract')
             ->assertSessionHasErrors(['repairs_policy' => 'Please choose one of the options for repairs and damages.']);
         $post(['repairs_policy' => ''])->assertSessionHasErrors(['repairs_policy' => 'Please choose who pays for repairs and damages.']);
-        $post(['deposit' => '-1'])->assertSessionHasErrors(['deposit' => 'The security deposit cannot be negative.']);
-        $post(['deposit' => 'abc'])->assertSessionHasErrors(['deposit' => 'The security deposit must be a number.']);
+        $post(['deposit_months' => '-1'])->assertSessionHasErrors('deposit_months');
+        $post(['deposit_months' => '13'])->assertSessionHasErrors('deposit_months');
         $post(['advance_months' => '13'])->assertSessionHasErrors(['advance_months' => 'Advance months can be at most 12.']);
         $post(['advance_months' => '1.5'])->assertSessionHasErrors('advance_months');
         $post(['utilities_note' => str_repeat('a', 256)])->assertSessionHasErrors('utilities_note');
@@ -154,14 +163,15 @@ class LandlordContractTemplateTest extends TestCase
         $me = $this->user('l@gmail.com', 'landlord');
 
         $this->actingAs($me)->from('/landlord/contract')->followingRedirects()
-            ->post('/landlord/contract', $this->form(['deposit' => '-5', 'utilities_note' => 'Typed note']))
-            ->assertSee('The security deposit cannot be negative.')
+            ->post('/landlord/contract', $this->form(['deposit_months' => '-1', 'utilities_note' => 'Typed note']))
+            ->assertSee('Deposit months cannot be negative.')
             ->assertSee('Typed note');
     }
 
     public function test_preview_uses_my_template(): void
     {
         $me = $this->user('l@gmail.com', 'landlord');
+        Room::create(['owner_id' => $me->user_id, 'room_name' => 'Preview room', 'price' => 3000, 'max_occupants' => 1, 'status' => 'Available']);
         $this->actingAs($me)->post('/landlord/contract', $this->form());
 
         $this->actingAs($me)->get('/landlord/contract/preview')->assertOk()

@@ -18,6 +18,7 @@ class Payment extends Model
 
     protected $fillable = [
         'user_id',
+        'tenancy_id',
         'amount',
         'date',
         'status',
@@ -27,6 +28,7 @@ class Payment extends Model
     {
         return [
             'user_id' => 'integer',
+            'tenancy_id' => 'integer',
             'amount' => 'decimal:2',
             'date' => 'date:Y-m-d',
         ];
@@ -35,6 +37,11 @@ class Payment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');
+    }
+
+    public function tenancy(): BelongsTo
+    {
+        return $this->belongsTo(Tenancy::class, 'tenancy_id', 'tenant_id');
     }
 
     /**

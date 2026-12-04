@@ -124,7 +124,7 @@ class TenantAttention
                 'tone' => 'due',
                 'icon' => 'bx-wallet',
                 'title' => $late ? 'Rent was due on ' . $last->format('M j') : 'Rent is due today',
-                'text' => $amount . ' for ' . $month . '. Paid already? Record it so the RSYNC team can confirm it.',
+                'text' => $amount . ' for ' . $month . '. Paid already? Record it so your landlord can confirm it.',
                 'action' => 'Record payment',
                 'url' => route('tenant.payments'),
             ];
@@ -139,7 +139,7 @@ class TenantAttention
                     'tone' => 'due',
                     'icon' => 'bx-wallet',
                     'title' => $in === 1 ? 'Rent is due tomorrow' : 'Rent is due in ' . $in . ' days',
-                    'text' => $amount . ' for ' . $next->format('F') . ', due ' . $next->format('D, M j') . '. Paid already? Record it so the RSYNC team can confirm it.',
+                    'text' => $amount . ' for ' . $next->format('F') . ', due ' . $next->format('D, M j') . '. Paid already? Record it so your landlord can confirm it.',
                     'action' => 'Record payment',
                     'url' => route('tenant.payments'),
                 ];

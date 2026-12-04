@@ -37,14 +37,14 @@ class PublicNav
             'landlord' => [
                 'main' => ['l_rooms', 'l_apps', 'l_ten', 'l_rep'],
                 'tabs' => ['l_rooms', 'l_apps', 'l_ten'],
-                'extra' => ['l_con'],
-                'list' => [['l_rooms', 'l_apps', 'l_ten', 'l_rep', 'l_con'], ['home', 'account']],
+                'extra' => ['l_fin', 'l_tx', 'l_con'],
+                'list' => [['l_rooms', 'l_apps', 'l_ten', 'l_rep', 'l_fin', 'l_tx', 'l_con'], ['home', 'account']],
             ],
             'admin' => [
-                'main' => ['a_dash', 'a_ver', 'a_ten', 'a_fin', 'a_rep'],
-                'tabs' => ['a_dash', 'a_ver', 'a_ten'],
-                'extra' => [],
-                'list' => [['a_dash', 'a_ver', 'a_ten', 'a_fin', 'a_rep'], ['home', 'account']],
+                'main' => ['a_dash', 'a_ver', 'a_control'],
+                'tabs' => ['a_dash', 'a_ver', 'a_control'],
+                'extra' => ['a_mod'],
+                'list' => [['a_dash', 'a_ver', 'a_control', 'a_mod'], ['home', 'account']],
             ],
             default => [
                 'main' => ['home', 'rooms', 'how', 'landlords'],
@@ -82,12 +82,13 @@ class PublicNav
             'l_apps' => ['Applicants', route('landlord.applicants'), 'bx-user-check', null, request()->routeIs('landlord.applicants')],
             'l_ten' => ['Tenants', route('landlord.tenants'), 'bx-group', null, request()->routeIs('landlord.tenants')],
             'l_rep' => ['Repairs', route('landlord.maintenance'), 'bx-wrench', null, request()->routeIs('landlord.maintenance')],
+            'l_fin' => ['Payments & reports', route('landlord.finance'), 'bx-wallet', null, request()->routeIs('landlord.finance')],
+            'l_tx' => ['Transactions', route('landlord.transactions'), 'bx-receipt', null, request()->routeIs('landlord.transactions')],
             'l_con' => ['Rental contract', route('landlord.contract'), 'bx-file', null, request()->routeIs('landlord.contract')],
             'a_dash' => ['Overview', route('admin.dashboard'), 'bx-grid-alt', null, request()->routeIs('admin.dashboard')],
-            'a_ver' => ['Verify users', route('admin.dashboard') . '#users', 'bx-user-check', null, false],
-            'a_ten' => ['Tenants', route('admin.tenants'), 'bx-group', null, request()->routeIs('admin.tenants')],
-            'a_fin' => ['Finance', route('admin.finance'), 'bx-money', null, request()->routeIs('admin.finance')],
-            'a_rep' => ['Repairs', route('admin.maintenance'), 'bx-wrench', null, request()->routeIs('admin.maintenance')],
+            'a_ver' => ['Landlord verification', route('admin.dashboard') . '#landlord-review', 'bx-user-check', null, false],
+            'a_control' => ['Account controls', route('admin.dashboard') . '#accounts', 'bx-shield', null, false],
+            'a_mod' => ['Moderation', route('admin.messages'), 'bx-flag', null, request()->routeIs('admin.messages')],
         };
 
         return ['key' => $key, 'label' => $label, 'url' => $url, 'icon' => $icon, 'short' => $short ?? $label, 'current' => $current];

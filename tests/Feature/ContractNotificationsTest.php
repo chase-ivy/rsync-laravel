@@ -25,6 +25,7 @@ class ContractNotificationsTest extends TestCase
     {
         $u = User::create(['name' => $name ?? ucfirst(strtok($email, '@')), 'age' => 30, 'email' => $email, 'password' => Hash::make('x'), 'role' => $role]);
         $u->markEmailAsVerified();
+        if ($u->isOwner()) $this->giveOwnerContractPolicy($u);
 
         return $u;
     }
@@ -49,7 +50,9 @@ class ContractNotificationsTest extends TestCase
     private function edit(User $landlord, Tenancy $c, array $overrides = [])
     {
         return $this->actingAs($landlord)->post(route('landlord.contracts.update', $c->tenant_id), array_merge([
-            'monthly_rent' => '4500', 'end_date' => '2027-06-01', 'repairs_policy' => 'landlord', 'terms' => 'A', 'house_rules' => 'B',
+            'monthly_rent' => '4500', 'end_date' => '2027-06-01', 'repairs_policy' => 'landlord', 'deposit_months' => '0', 'advance_months' => '0',
+            'early_payment_days' => '7', 'grace_period_days' => '5', 'late_fee_type' => 'none', 'late_fee_value' => '0',
+            'deposit_return_days' => '30', 'termination_notice_days' => '30', 'terms' => 'A', 'house_rules' => 'B',
         ], $overrides));
     }
 
@@ -144,25 +147,21 @@ class ContractNotificationsTest extends TestCase
         $this->travel(1)->minutes();
         $this->edit($landlord, $c);
 
-        // The notices are under the bell now (the old Notifications card is gone): its count on the page,
-        // the list as JSON, newest first.
-        $this->actingAs($tenant)->get('/tenant/dashboard')->assertOk()
-            ->assertSee('aria-label="Notices, 2 new"', false)
-            ->assertDontSee('notice-list', false);
-        $items = $this->getJson(route('notices.index'))->assertOk()->json('items');
-        $this->assertSame(['Your rental contract was updated', 'You have a new rental contract'], array_column($items, 'title'));
-        $this->assertStringStartsWith('Mang Jose changed your contract for Room 7.', $items[0]['text']);
-        // A contract notice has no stored link: opening it goes to the contract.
-        $this->get(route('notices.open', $items[0]['id']))->assertRedirect(route('contracts.show', $c->tenant_id));
+        $page = $this->actingAs($tenant)->get('/tenant/dashboard')->assertOk()
+            ->assertSee('Notifications')
+            ->assertSeeInOrder(['Your rental contract was updated', 'You have a new rental contract'])   // newest first
+            ->assertSee('Mang Jose changed your contract for Room 7.')
+            ->assertSee('href="' . route('contracts.show', $c->tenant_id) . '"', false)
+            ->assertSee('Mark all as read');
 
         $this->post(route('tenant.notifications.read'))->assertRedirect('/tenant/dashboard')->assertSessionHas('msg', 'All notifications were marked as read.');
         $this->assertSame(0, $tenant->unreadNotifications()->count());
-        // Read notices stay in the list (no longer new), so the tenant can look back at them.
-        $this->get('/tenant/dashboard')->assertSee('aria-label="Notices"', false);
-        $this->assertCount(2, $this->getJson(route('notices.index'))->json('items'));
+        // Read notices stay on the dashboard (no longer marked new), so the tenant can look back at them.
+        $this->get('/tenant/dashboard')->assertDontSee('Mark all as read')->assertDontSee('class="new-tag"', false)
+            ->assertSee('You have a new rental contract')->assertSee('Your rental contract was updated');
     }
 
-    public function test_the_bell_pages_through_older_notices(): void
+    public function test_dashboard_keeps_the_30_newest_with_paging(): void
     {
         [$landlord, $room, $tenant] = $this->setUpRoom();
         $c = Tenancy::create(['user_id' => $tenant->user_id, 'room_id' => $room->room_id, 'start_date' => '2026-12-01', 'end_date' => '2027-06-01', 'status' => 'Active']);
@@ -170,10 +169,10 @@ class ContractNotificationsTest extends TestCase
             $tenant->notifyNow(ContractNotice::for($c, ContractNotice::UPDATED), ['database']);
         }
 
-        $this->actingAs($tenant)->get('/tenant/dashboard')->assertSee('aria-label="Notices, 32 new"', false);
-        $first = $this->getJson(route('notices.index'))->assertJsonPath('more', true)->json('items');
-        $this->assertCount(\App\Support\Notices::PAGE, $first);   // "Show older notices" loads the next ones
-        $this->assertCount(2, $this->getJson(route('notices.index', ['skip' => 30]))->assertJsonPath('more', false)->json('items'));
+        $page = $this->actingAs($tenant)->get('/tenant/dashboard')->getContent();
+        $this->assertSame(30, substr_count($page, 'Your rental contract was updated'));
+        $this->assertStringContainsString('data-per-page="3"', $page);   // shown 3 at a time
+        $this->assertStringContainsString('data-notice-next', $page);
     }
 
     public function test_notices_belong_to_their_tenant_only(): void
@@ -182,7 +181,7 @@ class ContractNotificationsTest extends TestCase
         $other = $this->user('o@gmail.com', 'tenant');
         $this->assign($landlord, $room, $tenant);
 
-        $this->actingAs($other)->getJson(route('notices.index'))->assertJsonPath('items', [])->assertJsonPath('unread', 0);
+        $this->actingAs($other)->get('/tenant/dashboard')->assertDontSee('You have a new rental contract');
         $this->post(route('tenant.notifications.read'));
         $this->assertSame(1, $tenant->unreadNotifications()->count());   // only my own are marked
     }

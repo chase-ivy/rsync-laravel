@@ -20,6 +20,7 @@ class MaintenanceRequest extends Model
         'description',
         'status',
         'resolved_at',
+        'photo_path',
     ];
 
     protected function casts(): array

@@ -21,6 +21,9 @@ class EnsureRole
         if (! $user || ! in_array($user->role, $roles, true)) {
             return redirect()->route('login');
         }
+        if ($user->account_suspended_at) {
+            return app(EnsureAccountActive::class)->handle($request, $next);
+        }
 
         return $next($request);
     }

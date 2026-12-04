@@ -41,15 +41,18 @@ class ContractAcceptanceTest extends TestCase
         $tenant = $this->user('t@gmail.com', 'tenant');
         $room = Room::create(['owner_id' => $landlord->user_id, 'room_name' => 'Room 7', 'price' => 4000, 'max_occupants' => 2, 'status' => 'Available']);
         $c = Tenancy::create(['user_id' => $tenant->user_id, 'room_id' => $room->room_id, 'start_date' => '2026-06-01', 'end_date' => '2026-12-01', 'status' => $status,
-            'monthly_rent' => 4000, 'repairs_policy' => 'landlord', 'terms' => ['Old term.'], 'house_rules' => ['Old rule.']]);
+            'monthly_rent' => 4000, 'repairs_policy' => 'landlord', 'deposit' => 4000, 'deposit_months' => 1, 'advance_months' => 0,
+            'early_payment_days' => 7, 'grace_period_days' => 5, 'late_fee_type' => 'none', 'late_fee_value' => 0,
+            'deposit_return_days' => 30, 'termination_notice_days' => 30, 'terms' => ['Old term.'], 'house_rules' => ['Old rule.']]);
 
         return [$c, $landlord, $tenant];
     }
 
     private function editForm(array $overrides = []): array
     {
-        return array_merge(['monthly_rent' => '4000', 'end_date' => '2026-12-01', 'repairs_policy' => 'landlord', 'deposit' => '', 'advance_months' => '',
-            'utilities_note' => '', 'terms' => 'Old term.', 'house_rules' => 'Old rule.'], $overrides);
+        return array_merge(['monthly_rent' => '4000', 'end_date' => '2026-12-01', 'repairs_policy' => 'landlord', 'deposit_months' => '1', 'advance_months' => '0',
+            'early_payment_days' => '7', 'grace_period_days' => '5', 'late_fee_type' => 'none', 'late_fee_value' => '0',
+            'deposit_return_days' => '30', 'termination_notice_days' => '30', 'utilities_note' => '', 'terms' => 'Old term.', 'house_rules' => 'Old rule.'], $overrides);
     }
 
     public function test_tenant_sees_the_accept_box_and_can_accept(): void
@@ -170,7 +173,7 @@ class ContractAcceptanceTest extends TestCase
     {
         [$c, $landlord] = $this->contract();
 
-        foreach ([['end_date' => '2027-01-01'], ['repairs_policy' => 'tenant'], ['deposit' => '500'], ['advance_months' => '1'],
+        foreach ([['end_date' => '2027-01-01'], ['repairs_policy' => 'tenant'], ['deposit_months' => '2'], ['advance_months' => '1'], ['early_payment_days' => '10'], ['grace_period_days' => '3'],
             ['utilities_note' => 'Water included.'], ['terms' => "Old term.\nNew term."], ['house_rules' => 'Other rule.']] as $change) {
             $c->refresh()->update(['accepted_at' => now()]);
             $this->actingAs($landlord)->post(route('landlord.contracts.update', $c->tenant_id), $this->editForm($change));
@@ -204,9 +207,7 @@ class ContractAcceptanceTest extends TestCase
         $this->assertSame(1, substr_count($page, '>Accepted</span>'));
         $this->assertSame(1, substr_count($page, '>Not accepted yet</span>'));
 
-        $page = $this->actingAs($admin)->get('/admin/tenants')->assertOk()->assertSee('<th>Accepted</th>', false)->getContent();
-        $this->assertSame(1, substr_count($page, '>Accepted</span>'));
-        $this->assertSame(1, substr_count($page, '>Waiting</span>'));
+        $this->actingAs($admin)->get('/admin/tenants')->assertRedirect(route('admin.dashboard'));
     }
 
     public function test_tenant_dashboard_reminds_to_accept(): void
@@ -216,6 +217,6 @@ class ContractAcceptanceTest extends TestCase
         $this->actingAs($tenant)->get('/tenant/dashboard')->assertSee('Review and accept your contract');
 
         $c->update(['accepted_at' => now()]);
-        $this->actingAs($tenant)->get('/tenant/dashboard')->assertDontSee('Review and accept your contract')->assertSee('You accepted the contract on');
+        $this->actingAs($tenant)->get('/tenant/dashboard')->assertDontSee('Review and accept your contract')->assertSee('Contract accepted');
     }
 }

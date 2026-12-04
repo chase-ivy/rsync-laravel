@@ -80,6 +80,7 @@
                         <h3 class="rq-t" id="repair-{{ $rid }}-t">{{ $req->description ?: 'No description' }}</h3>
                         <p class="rq-meta"><b>{{ $req->room?->room_name ?? 'Room removed' }}</b> · {{ $tenantName }}<br>
                             Sent {{ $when($req->submitted_at) }}@if ($s === 'Completed' && $req->resolved_at) · Done {{ $req->resolved_at->format($req->resolved_at->year === $now->year ? 'M j' : 'M j, Y') }}@endif</p>
+                        @if ($req->photo_path)<p><a class="btn btn-line" href="{{ route('maintenance.photo', $rid) }}" target="_blank" rel="noopener"><i class="bx bx-image" aria-hidden="true"></i>View tenant photo</a></p>@endif
                         @if ($s === 'Pending')
                             <p class="rq-age">{{ $waitDays === 0 ? 'Sent today' : 'Waiting ' . $plural($waitDays, 'day', 'days') }}</p>
                         @endif

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Admin\AdminTenantController;
+use App\Support\ContractCode;
 use App\Models\Tenancy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,7 +47,7 @@ class ContractController extends Controller
         return view('contracts.show', [
             'contract' => $tenancy,
             'terms' => $tenancy->contractTerms(),   // saved copy, or the landlord's template for older contracts
-            'code' => AdminTenantController::code($tenancy->tenant_id),
+            'code' => ContractCode::forTenancy($tenancy->tenant_id),
             'tenant' => $tenancy->user,
             'room' => $tenancy->room,
             'landlord' => $tenancy->room?->owner,

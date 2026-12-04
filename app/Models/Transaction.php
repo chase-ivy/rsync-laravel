@@ -25,6 +25,7 @@ class Transaction extends Model
         'date',
         'status',
         'user_id',
+        'tenancy_id',
     ];
 
     /** Choices for "Record Transaction" (the first two are the types already in the old data). */
@@ -34,6 +35,7 @@ class Transaction extends Model
     {
         return [
             'user_id' => 'integer',
+            'tenancy_id' => 'integer',
             'amount' => 'decimal:2',
             'date' => 'date:Y-m-d',
         ];
@@ -43,6 +45,11 @@ class Transaction extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');
+    }
+
+    public function tenancy(): BelongsTo
+    {
+        return $this->belongsTo(Tenancy::class, 'tenancy_id', 'tenant_id');
     }
 
     /**

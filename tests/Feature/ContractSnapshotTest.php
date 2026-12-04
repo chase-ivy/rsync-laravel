@@ -33,8 +33,14 @@ class ContractSnapshotTest extends TestCase
         return ContractTemplate::create(array_merge([
             'user_id' => $owner->user_id,
             'repairs_policy' => 'tenant',
-            'deposit' => 2500,
+            'deposit_months' => 1,
             'advance_months' => 2,
+            'early_payment_days' => 7,
+            'grace_period_days' => 5,
+            'late_fee_type' => 'none',
+            'late_fee_value' => 0,
+            'deposit_return_days' => 30,
+            'termination_notice_days' => 30,
             'utilities_note' => 'Water included.',
             'terms' => ['Rent is due every 5th.'],
             'house_rules' => ['Curfew at 11 PM.'],
@@ -62,7 +68,8 @@ class ContractSnapshotTest extends TestCase
         $this->assertTrue($c->hasSnapshot());
         $this->assertSame(4500.0, $c->monthly_rent);
         $this->assertSame('tenant', $c->repairs_policy);
-        $this->assertSame(2500.0, $c->deposit);
+        $this->assertSame(4500.0, $c->deposit);
+        $this->assertSame(1, $c->deposit_months);
         $this->assertSame(2, $c->advance_months);
         $this->assertSame('Water included.', $c->utilities_note);
         $this->assertSame(['Rent is due every 5th.'], $c->terms);
@@ -70,19 +77,17 @@ class ContractSnapshotTest extends TestCase
         $this->assertNull($c->terms_updated_at);
     }
 
-    public function test_assign_without_a_template_saves_the_standard_format(): void
+    public function test_assignment_requires_the_landlord_to_save_explicit_contract_choices(): void
     {
         $landlord = $this->user('l@gmail.com', 'sublessor');
         $tenant = $this->user('t@gmail.com', 'tenant');
         $room = Room::create(['owner_id' => $landlord->user_id, 'room_name' => 'Room 1', 'price' => 3000, 'max_occupants' => 1, 'status' => 'Available']);
 
-        $this->assign($landlord, $tenant, $room)->assertExactJson(['status' => 'success']);
-
-        $c = Tenancy::first();
-        $this->assertSame(ContractDefaults::TERMS, $c->terms);
-        $this->assertSame(ContractDefaults::HOUSE_RULES, $c->house_rules);
-        $this->assertSame('landlord', $c->repairs_policy);
-        $this->assertSame(3000.0, $c->monthly_rent);
+        $this->assign($landlord, $tenant, $room)->assertExactJson([
+            'status' => 'error',
+            'message' => 'Before assigning a tenant, complete and save each required choice on your Rental contract page.',
+        ]);
+        $this->assertSame(0, Tenancy::count());
     }
 
     public function test_later_price_and_template_changes_do_not_change_an_existing_contract(): void
@@ -97,15 +102,17 @@ class ContractSnapshotTest extends TestCase
         // The landlord raises the price and rewrites the template afterwards.
         $room->update(['price' => 9999]);
         $this->actingAs($landlord)->post('/landlord/contract', [
-            'repairs_policy' => 'landlord', 'deposit' => '8000', 'advance_months' => '3', 'utilities_note' => 'New note.',
+            'repairs_policy' => 'landlord', 'deposit_months' => '2', 'advance_months' => '3',
+            'early_payment_days' => '10', 'grace_period_days' => '3', 'late_fee_type' => 'none', 'late_fee_value' => '0',
+            'deposit_return_days' => '45', 'termination_notice_days' => '60', 'utilities_note' => 'New note.',
             'terms' => 'Brand new term.', 'house_rules' => 'Brand new rule.',
         ])->assertSessionHasNoErrors();
 
         $this->actingAs($tenant)->get(route('contracts.show', $c->tenant_id))->assertOk()
             ->assertSee('₱4,500.00')
             ->assertDontSee('₱9,999.00')
-            ->assertSee('₱2,500.00')
-            ->assertSee('2 months of rent in advance')
+            ->assertSee('₱4,500.00')
+            ->assertSee('2 months · ₱9,000.00')
             ->assertSee('Water included.')
             ->assertSee(ContractDefaults::REPAIRS_SENTENCES['tenant'])
             ->assertSee('Rent is due every 5th.')
@@ -121,7 +128,7 @@ class ContractSnapshotTest extends TestCase
         $this->assign($landlord, $tenant2, $room)->assertExactJson(['status' => 'success']);
         $c2 = Tenancy::where('user_id', $tenant2->user_id)->first();
         $this->actingAs($tenant2)->get(route('contracts.show', $c2->tenant_id))
-            ->assertSee('₱9,999.00')->assertSee('Brand new term.')->assertSee(ContractDefaults::REPAIRS_SENTENCES['landlord']);
+            ->assertSee('₱9,999.00')->assertSee('3 months · ₱29,997.00')->assertSee('2 months · ₱19,998.00')->assertSee('Brand new term.')->assertSee(ContractDefaults::REPAIRS_SENTENCES['landlord']);
     }
 
     public function test_old_contracts_fall_back_to_the_current_template_then_the_standard_format(): void
@@ -140,7 +147,7 @@ class ContractSnapshotTest extends TestCase
             ->assertSee(ContractDefaults::TERMS[0])
             ->assertSee(ContractDefaults::HOUSE_RULES[0])
             ->assertSee(ContractDefaults::REPAIRS_SENTENCES['landlord'])
-            ->assertDontSee('Security deposit');
+            ->assertSee('Security deposit')->assertSee('Not recorded in this contract copy');
 
         // Landlord saves a template → the old contract shows it.
         $this->template($landlord);

@@ -48,6 +48,7 @@ class TenancyMessagesTest extends TestCase
         $u = User::create(['name' => $name ?? ucfirst(strtok($email, '@')), 'age' => 21, 'email' => $email, 'password' => Hash::make('x'), 'role' => $role]);
         $u->forceFill(['birthday' => '2005-03-01', 'contact_number' => '09171234567'])->save();
         $u->markEmailAsVerified();
+        if ($u->isOwner()) $this->giveOwnerContractPolicy($u);
 
         return $u;
     }
@@ -285,16 +286,17 @@ class TenancyMessagesTest extends TestCase
             ->assertSee('data-chat="t' . $t->tenant_id . '"', false)
             ->assertSee('2 new<span class="chat-sr"> messages</span>', false);
 
+        // My room: the contract's conversation.
         $page = $this->actingAs($this->tenant)->get('/tenant/dashboard')->assertOk();
         $page->assertSee('data-chat="t' . $t->tenant_id . '"', false)
             ->assertSeeInOrder(['Message landlord', '1 new<span class="chat-sr"> message</span>'], false);
         $this->assertSame(1, substr_count($page->getContent(), '>Message landlord<'));
-        // Applications page: the old conversation is only to read now ("Read messages", no Message landlord there).
-        $apps = $this->get('/tenant/applications')->assertOk();
+        // Applications: the application card, whose old conversation is only to read now.
+        $apps = $this->actingAs($this->tenant)->get('/tenant/applications')->assertOk();
         $apps->assertSee('data-chat="' . $this->application->application_id . '"', false)
-            ->assertSeeInOrder(['data-chat="' . $this->application->application_id . '"', 'Read messages'], false);
-        $this->assertSame(0, substr_count($apps->getContent(), '>Message landlord<'));
-        $apps->assertSee('You rent this room now.')->assertDontSee('data-cancel-form', false)->assertDontSee('Ask to see the room');
+            ->assertSeeInOrder(['data-chat="' . $this->application->application_id . '"', 'Read messages'], false)
+            ->assertSee('You rent this room now.')->assertDontSee('data-cancel-form', false)->assertDontSee('Ask to see the room');
+        $this->assertStringNotContainsString('>Message landlord<', $apps->getContent());
 
         $this->assertSame([$t->tenant_id => 2], MessageThread::unreadCounts($this->landlord, [$t->tenant_id], true, MessageThread::TENANCY));
     }

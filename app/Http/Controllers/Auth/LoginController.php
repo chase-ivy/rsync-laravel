@@ -72,6 +72,13 @@ class LoginController extends Controller
         RateLimiter::clear($triesKey);
         RateLimiter::clear($lockKey);
 
+        if ($user->account_suspended_at) {
+            return $this->page($request, null, [
+                'email' => $email,
+                'loginError' => 'This account is temporarily suspended. Contact RSYNC support if you believe this is a mistake.',
+            ]);
+        }
+
         // "Keep me logged in": Laravel sets a long-lived cookie tied to users.remember_token.
         Auth::login($user, $request->boolean('remember'));
 

@@ -109,8 +109,9 @@ class PublicNavTest extends TestCase
         $html = $this->actingAs($this->user('a@gmail.com', 'admin'))->get('/')->getContent();
 
         $this->assertStringContainsString('href="' . route('admin.dashboard') . '"', $this->tab($html, 'Overview'));
-        $this->assertStringContainsString('href="' . route('admin.dashboard') . '#users"', $this->tab($html, 'Verify users'));
-        $this->assertNotNull($this->tab($html, 'Finance'));
+        $this->assertStringContainsString('href="' . route('admin.dashboard') . '#landlord-review"', $this->tab($html, 'Landlord verification'));
+        $this->assertStringContainsString('href="' . route('admin.dashboard') . '#accounts"', $this->tab($html, 'Account controls'));
+        $this->assertStringContainsString('href="' . route('admin.messages') . '"', $html);
         $this->assertStringNotContainsString('>Dashboard<', $html);
     }
 

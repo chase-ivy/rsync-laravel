@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use App\Models\ContractTemplate;
+use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use RuntimeException;
 
@@ -30,6 +32,24 @@ abstract class TestCase extends BaseTestCase
         }
 
                 return $app;
+    }
+
+    /** A concrete, explicit "none" policy for fixtures that exercise tenant assignment. */
+    protected function giveOwnerContractPolicy(User $owner): void
+    {
+        ContractTemplate::updateOrCreate(['user_id' => $owner->user_id], [
+            'repairs_policy' => 'landlord',
+            'advance_months' => 0,
+            'deposit_months' => 0,
+            'early_payment_days' => 7,
+            'grace_period_days' => 5,
+            'late_fee_type' => 'none',
+            'late_fee_value' => 0,
+            'deposit_return_days' => 30,
+            'termination_notice_days' => 30,
+            'terms' => [],
+            'house_rules' => [],
+        ]);
     }
 
     /**

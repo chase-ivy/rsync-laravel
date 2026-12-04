@@ -28,6 +28,10 @@ tbody tr:last-child td{border-bottom:none;}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;}
 .badge-pending{background:rgba(245,158,11,.12);color:#92400e;}
 .badge-verified{background:rgba(5,150,105,.12);color:var(--green);}
+.badge-rejected{background:rgba(220,38,38,.1);color:#b91c1c;}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+#accounts td form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+#accounts td input{max-width:180px;}
 .action-buttons{display:flex;flex-wrap:wrap;gap:8px;}
 .action-buttons .btn{padding:7px 12px;font-size:12px;}
 

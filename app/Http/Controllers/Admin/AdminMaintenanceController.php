@@ -23,11 +23,27 @@ class AdminMaintenanceController extends Controller
         $counts = MaintenanceRequest::toBase()->selectRaw('status, COUNT(*) AS n')->groupBy('status')->pluck('n', 'status');
         $total = (int) $counts->sum();
 
-        $requests = MaintenanceRequest::with(['tenant:user_id,name', 'room:room_id,room_name'])
-            ->orderByRaw("CASE status WHEN 'Pending' THEN 1 WHEN 'In Progress' THEN 2 ELSE 3 END")
+        $status = in_array($request->query('status'), ['Pending', 'In Progress', 'Completed'], true)
+            ? $request->query('status')
+            : '';
+        $search = trim(mb_substr((string) $request->query('q', ''), 0, 100));
+
+        $query = MaintenanceRequest::with(['tenant:user_id,name', 'room:room_id,room_name']);
+        if ($status !== '') {
+            $query->where('status', $status);
+        }
+        if ($search !== '') {
+            $query->where(function ($builder) use ($search) {
+                $builder->where('description', 'like', '%' . $search . '%')
+                    ->orWhereHas('tenant', fn ($tenant) => $tenant->where('name', 'like', '%' . $search . '%'))
+                    ->orWhereHas('room', fn ($room) => $room->where('room_name', 'like', '%' . $search . '%'));
+            });
+        }
+
+        $requests = $query->orderByRaw("CASE status WHEN 'Pending' THEN 1 WHEN 'In Progress' THEN 2 ELSE 3 END")
             ->orderByDesc('submitted_at')
             ->orderByDesc('request_id')
-            ->paginate(self::PER_PAGE, total: $total)
+            ->paginate(self::PER_PAGE)
             ->withQueryString();
 
         if ($to = Pages::outOfRange($requests)) {
@@ -39,6 +55,8 @@ class AdminMaintenanceController extends Controller
 
         return view('admin.maintenance', [
             'requests' => $requests,
+            'statusFilter' => $status,
+            'search' => $search,
             'total' => $total,
             'completed' => (int) ($counts['Completed'] ?? 0),
             'inProgress' => (int) ($counts['In Progress'] ?? 0),

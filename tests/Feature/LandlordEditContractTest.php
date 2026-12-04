@@ -33,7 +33,9 @@ class LandlordEditContractTest extends TestCase
         $tenant = $this->user('t@gmail.com', 'tenant');
         $room = Room::create(['owner_id' => $landlord->user_id, 'room_name' => 'Room 7', 'price' => 4000, 'max_occupants' => 2, 'status' => 'Available']);
         $c = Tenancy::create(['user_id' => $tenant->user_id, 'room_id' => $room->room_id, 'start_date' => '2026-06-01', 'end_date' => '2026-12-01', 'status' => $status,
-            'monthly_rent' => 4000, 'repairs_policy' => 'landlord', 'terms' => ['Old term.'], 'house_rules' => ['Old rule.']]);
+            'monthly_rent' => 4000, 'repairs_policy' => 'landlord', 'deposit' => 4000, 'deposit_months' => 1, 'advance_months' => 1,
+            'early_payment_days' => 7, 'grace_period_days' => 5, 'late_fee_type' => 'none', 'late_fee_value' => 0,
+            'deposit_return_days' => 30, 'termination_notice_days' => 30, 'terms' => ['Old term.'], 'house_rules' => ['Old rule.']]);
 
         return [$c, $landlord, $tenant];
     }
@@ -44,8 +46,14 @@ class LandlordEditContractTest extends TestCase
             'monthly_rent' => '4250.50',
             'end_date' => '2027-03-01',
             'repairs_policy' => 'shared',
-            'deposit' => '4000',
+            'deposit_months' => '1',
             'advance_months' => '1',
+            'early_payment_days' => '7',
+            'grace_period_days' => '5',
+            'late_fee_type' => 'none',
+            'late_fee_value' => '0',
+            'deposit_return_days' => '30',
+            'termination_notice_days' => '30',
             'utilities_note' => 'Electricity is sub-metered.',
             'terms' => "New term one.\n\nNew term two.",
             'house_rules' => 'New rule.',
@@ -90,7 +98,7 @@ class LandlordEditContractTest extends TestCase
         $this->assertSame(4250.5, $c->monthly_rent);
         $this->assertSame('2027-03-01', $c->end_date->format('Y-m-d'));
         $this->assertSame('shared', $c->repairs_policy);
-        $this->assertSame(4000.0, $c->deposit);
+        $this->assertSame(4250.5, $c->deposit);
         $this->assertSame(['New term one.', 'New term two.'], $c->terms);
         $this->assertSame(['New rule.'], $c->house_rules);
         $this->assertSame('2026-11-20', $c->terms_updated_at->format('Y-m-d'));
@@ -136,7 +144,7 @@ class LandlordEditContractTest extends TestCase
         $post(['monthly_rent' => ''])->assertSessionHasErrors(['monthly_rent' => 'Please enter the monthly rent.']);
         $post(['repairs_policy' => 'nobody'])->assertSessionHasErrors('repairs_policy');
         $post(['advance_months' => '13'])->assertSessionHasErrors('advance_months');
-        $post(['deposit' => '-100'])->assertSessionHasErrors('deposit');
+        $post(['deposit_months' => '13'])->assertSessionHasErrors('deposit_months');
         $post(['terms' => implode("\n", array_fill(0, 31, 'x'))])->assertSessionHasErrors('terms');
 
         $c->refresh();

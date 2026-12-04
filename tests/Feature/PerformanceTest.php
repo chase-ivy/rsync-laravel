@@ -86,40 +86,21 @@ class PerformanceTest extends TestCase
         $this->get('/rooms')->assertOk()->assertDontSee('class="pager"', false);
     }
 
-    public function test_admin_lists_are_paged_and_totals_still_count_everything(): void
+    public function test_platform_admin_lists_are_paged(): void
     {
         $admin = $this->user('admin@gmail.com', 'admin');
-        $room = $this->room('Room A', ['max_occupants' => 100]);
-        $tenants = collect(range(1, 30))->map(fn ($i) => $this->user("t$i@gmail.com"));
-        foreach ($tenants as $i => $t) {
-            Tenancy::create(['room_id' => $room->room_id, 'user_id' => $t->user_id, 'start_date' => '2026-01-01', 'end_date' => '2027-01-01', 'status' => 'Active']);
-            MaintenanceRequest::create(['tenant_id' => $t->user_id, 'room_id' => $room->room_id, 'description' => "Issue $i", 'status' => $i < 10 ? 'Completed' : 'Pending']);
-            Transaction::create(['transaction_id' => sprintf('202605-RM%02d', $i + 1), 'type' => 'Rental Payment', 'amount' => 100, 'date' => '2026-05-01', 'status' => 'Completed']);
-        }
         foreach (range(1, 28) as $i) {
-            $this->user("new$i@gmail.com", 'tenant', false);   // unverified: listed in Verify Users
+            $owner = $this->user("owner$i@gmail.com", 'landlord');
+            $owner->forceFill(['business_permit' => "private/permit-$i.pdf"])->save();
         }
 
-        $m = $this->actingAs($admin)->get('/admin/maintenance')->assertOk();
-        $m->assertSee('<strong>Total Requests:</strong> 30', false)->assertSee('<strong>Completed:</strong> 10', false)
-            ->assertSee('<strong>Pending:</strong> 20', false)->assertSee('Page 1 of 2');
-        $this->assertSame(50, substr_count($m->getContent(), '<td>MR-') + substr_count($m->getContent(), '<td>MSR-'));
-        $this->actingAs($admin)->get('/admin/maintenance?page=2')->assertOk()->assertSee('Page 2 of 2');
-
-        $t = $this->actingAs($admin)->get('/admin/tenants')->assertOk();
-        $t->assertSee('58 tenant accounts')->assertSee('tenants_page=2', false)->assertSee('contracts_page=2', false)->assertSee('status_page=2', false);
-        // Every running contract is still in the Update Contract select.
-        $this->assertSame(30, substr_count($t->getContent(), 'data-start="2026-01-01"'));
-        $this->actingAs($admin)->get('/admin/tenants?tenants_page=2&contracts_page=2')->assertOk()
-            ->assertSee('Page 2 of 3')->assertSee('contracts_page=2&amp;tenants_page=1#tenants', false);
-
-        $f = $this->actingAs($admin)->get('/admin/finance')->assertOk();
-        $this->assertSame(25, substr_count($f->getContent(), '<td>202605-RM'));
-        $f->assertSee('/admin/finance?page=2#transactions', false);
-
-        $d = $this->actingAs($admin)->get('/admin/dashboard')->assertOk();
-        $d->assertSee('users_page=2', false);
-        $this->actingAs($admin)->get('/admin/dashboard?users_page=3')->assertOk()->assertSee('New28')->assertDontSee('t1@gmail.com');
+        $first = $this->actingAs($admin)->get('/admin/dashboard')->assertOk();
+        $this->assertSame(28, $first->viewData('pendingUsers')->total());
+        $first->assertSee('owners_page=2', false);
+        $second = $this->actingAs($admin)->get('/admin/dashboard?owners_page=2')->assertOk();
+        $this->assertSame(13, $second->viewData('pendingUsers')->count());
+        $this->assertSame(28, $second->viewData('pendingUsers')->total());
+        $this->assertSame(28, $second->viewData('accounts')->total());
     }
 
     // ---------------------------------------------------------------- cached room list

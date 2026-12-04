@@ -44,6 +44,7 @@ class RoomPriceTypeTest extends TestCase
     {
         $u = User::create(['name' => ucfirst(strtok($email, '@')), 'age' => 30, 'email' => $email, 'password' => Hash::make('x'), 'role' => $role]);
         $u->markEmailAsVerified();
+        if ($u->isOwner()) $this->giveOwnerContractPolicy($u);
 
         return $u;
     }
@@ -190,7 +191,9 @@ class RoomPriceTypeTest extends TestCase
         $this->assertSame(3500.0, $c->fresh()->monthly_rent);
 
         $this->actingAs($landlord)->post(route('landlord.contracts.update', $c->tenant_id), [
-            'monthly_rent' => '1800', 'end_date' => '2027-06-01', 'repairs_policy' => 'landlord', 'terms' => 'A', 'house_rules' => 'B',
+            'monthly_rent' => '1800', 'end_date' => '2027-06-01', 'repairs_policy' => 'landlord', 'deposit_months' => '0', 'advance_months' => '0',
+            'early_payment_days' => '7', 'grace_period_days' => '5', 'late_fee_type' => 'none', 'late_fee_value' => '0',
+            'deposit_return_days' => '30', 'termination_notice_days' => '30', 'terms' => 'A', 'house_rules' => 'B',
         ])->assertRedirect('/landlord/tenants');
         $this->assertSame(1800.0, $c->fresh()->monthly_rent);
     }

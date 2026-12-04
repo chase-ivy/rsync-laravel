@@ -2,126 +2,128 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Support\Pages;
 use App\Http\Controllers\Controller;
-use App\Models\Payment;
-use App\Models\Transaction;
+use App\Models\AdminAuditLog;
+use App\Models\MessageReport;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\View\View;
 
-/**
- * Replaces the demo admin_dashboard.php with real data:
- * Financial Summary, Verify Users, Verify Payments and Transaction Monitoring.
- */
+/** Platform operations only: health, landlord verification, account safety, moderation and audit. */
 class AdminDashboardController extends Controller
 {
-    /** Rows per page in Verify Users. */
-    public const PER_PAGE = 25;
+    public const PER_PAGE = 15;
 
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        $now = Carbon::now();
-
-        // Money only counts once the admin has verified the payment. All-time and this month in one query.
-        $sums = Payment::toBase()->where('status', 'Verified')
-            ->selectRaw('COALESCE(SUM(amount), 0) AS total, COALESCE(SUM(CASE WHEN "date" BETWEEN ? AND ? THEN amount ELSE 0 END), 0) AS month',
-                [$now->copy()->startOfMonth()->toDateString(), $now->copy()->endOfMonth()->toDateString()])
-            ->first();
-        $totalPayments = (float) $sums->total;
-        $monthlyEarnings = (float) $sums->month;
-
-        // Pie chart: verified payments per month of this year.
-        $monthly = Payment::monthlyVerifiedTotals();
-
-        // Verify Users (oopPHP::get_pending_users: not a landlord and not yet verified) — admins excluded,
-        // and users the admin already rejected are not shown again.
-        // New: landlords show up too once they upload a business permit.
-        $pendingUsers = User::reviewable()
+        $userSearch = trim(mb_substr((string) $request->query('user_q', ''), 0, 100));
+        $pendingQuery = User::reviewable()
             ->where('verified', false)
-            ->whereNull('verification_rejected_at')
-            ->orderBy('created_at')
-            ->orderBy('user_id')
-            ->simplePaginate(self::PER_PAGE, pageName: 'users_page')->withQueryString()->fragment('users');
-
-        // Verify Payments: everything still Pending first, then the newest verified ones.
-        $payments = Payment::with('user:user_id,name,email')
-            ->orderByRaw("CASE WHEN status = 'Pending' THEN 0 ELSE 1 END")
-            ->orderByDesc('date')
-            ->orderByDesc('payment_id')
-            ->limit(20)
-            ->get();
-
-        // Transaction Monitoring (oopPHP::get_transactions: newest 12).
-        $transactions = Transaction::orderByDesc('date')->orderByDesc('transaction_id')->limit(12)->get();
-
-        if ($to = Pages::outOfRange($pendingUsers)) {
-            return redirect($to);
+            ->whereNull('verification_rejected_at');
+        if ($userSearch !== '') {
+            $pendingQuery->where(fn ($q) => $q->where('name', 'like', '%' . $userSearch . '%')
+                ->orWhere('email', 'like', '%' . $userSearch . '%'));
         }
+        $pendingUsers = $pendingQuery->orderBy('created_at')->orderBy('user_id')
+            ->paginate(self::PER_PAGE, pageName: 'owners_page')->withQueryString()->fragment('landlord-review');
+
+        $accountSearch = trim(mb_substr((string) $request->query('account_q', ''), 0, 100));
+        $accountsQuery = User::query()->where('role', '!=', 'admin');
+        if ($accountSearch !== '') {
+            $accountsQuery->where(fn ($q) => $q->where('name', 'like', '%' . $accountSearch . '%')
+                ->orWhere('email', 'like', '%' . $accountSearch . '%'));
+        }
+        $accounts = $accountsQuery->orderByRaw('CASE WHEN account_suspended_at IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('name')->orderBy('user_id')
+            ->paginate(self::PER_PAGE, pageName: 'accounts_page')->withQueryString()->fragment('accounts');
+
+        try {
+            DB::select('select 1');
+            $databaseHealth = ['ok', 'Connected'];
+        } catch (\Throwable $e) {
+            report($e);
+            $databaseHealth = ['error', 'Connection check failed'];
+        }
+        $storageHealth = is_writable(storage_path('app')) ? ['ok', 'Writable'] : ['error', 'Not writable'];
+        $mailer = (string) config('mail.default', 'not set');
+        $mailHealth = in_array($mailer, ['log', 'array', ''], true)
+            ? ['warning', strtoupper($mailer ?: 'NOT SET') . ' driver (delivery not verified)']
+            : ['ok', strtoupper($mailer) . ' configured (delivery not tested)'];
 
         $msg = $request->session()->pull('msg');
         $isErr = $msg && str_starts_with($msg, 'err:');
 
         return view('admin.dashboard', [
-            'totalPayments' => $totalPayments,
-            'monthlyEarnings' => $monthlyEarnings,
-            'monthly' => $monthly,
             'pendingUsers' => $pendingUsers,
-            'payments' => $payments,
-            'transactions' => $transactions,
+            'accounts' => $accounts,
+            'userSearch' => $userSearch,
+            'accountSearch' => $accountSearch,
+            'health' => [
+                ['name' => 'Application', 'state' => 'ok', 'detail' => config('app.env') . ' · PHP ' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION],
+                ['name' => 'Database', 'state' => $databaseHealth[0], 'detail' => $databaseHealth[1]],
+                ['name' => 'File storage', 'state' => $storageHealth[0], 'detail' => $storageHealth[1]],
+                ['name' => 'Email', 'state' => $mailHealth[0], 'detail' => $mailHealth[1]],
+            ],
+            'moderationCount' => MessageReport::count(),
+            'auditLogs' => AdminAuditLog::with('admin:user_id,name')->latest('created_at')->latest('id')->limit(12)->get(),
             'msg' => $isErr ? substr($msg, 4) : $msg,
             'isErr' => $isErr,
         ]);
     }
 
-    /** POST /admin/users/{id}/approve — oopPHP::verify_user (verified = 1). */
-    public function approveUser(int $id): RedirectResponse
+    public function approveUser(Request $request, int $id): RedirectResponse
     {
         $user = $this->reviewable($id);
-        if (! $user) {
-            return $this->back('err:User not found.');
-        }
+        if (! $user) return $this->back('err:Landlord account not found or not eligible for review.');
         $user->forceFill(['verified' => true, 'verification_rejected_at' => null])->save();
+        AdminAuditLog::record($request->user(), 'landlord.approved', 'user', $user->user_id, "Approved landlord verification for {$user->name}.");
 
-        return $this->back("{$user->name} is now verified.");
+        return $this->back("{$user->name}'s landlord verification was approved.");
     }
 
-    /** POST /admin/users/{id}/reject — stays unverified and leaves the list. Nothing is deleted. */
-    public function rejectUser(int $id): RedirectResponse
+    public function rejectUser(Request $request, int $id): RedirectResponse
     {
         $user = $this->reviewable($id);
-        if (! $user) {
-            return $this->back('err:User not found.');
-        }
+        if (! $user) return $this->back('err:Landlord account not found or not eligible for review.');
         $user->forceFill(['verified' => false, 'verification_rejected_at' => now()])->save();
+        AdminAuditLog::record($request->user(), 'landlord.rejected', 'user', $user->user_id, "Rejected landlord verification for {$user->name}.");
 
-        return $this->back("{$user->name} was rejected.");
+        return $this->back("{$user->name}'s landlord verification was rejected. The account was not deleted.");
     }
 
-    /** POST /admin/payments/{id}/verify — oopPHP::verify_payment (status = 'Verified'). */
-    public function verifyPayment(int $id): RedirectResponse
+    public function suspendAccount(Request $request, int $id): RedirectResponse
     {
-        $payment = Payment::find($id);
-        if (! $payment) {
-            return $this->back('err:Payment not found.');
-        }
-        if ($payment->status === 'Verified') {
-            return $this->back('err:That payment is already verified.');
-        }
-        $payment->update(['status' => 'Verified']);
+        $validator = Validator::make($request->all(), ['reason' => ['nullable', 'string', 'max:500']]);
+        if ($validator->fails()) return back()->withErrors($validator)->withInput();
+        $user = User::where('role', '!=', 'admin')->find($id);
+        if (! $user || (int) $user->user_id === (int) $request->user()->user_id) return $this->back('err:That account cannot be suspended from this action.');
+        $reason = trim((string) $request->input('reason'));
+        $user->forceFill(['account_suspended_at' => now(), 'account_suspension_reason' => $reason !== '' ? $reason : null])->save();
+        AdminAuditLog::record($request->user(), 'account.suspended', 'user', $user->user_id, "Suspended account {$user->email}." . ($reason !== '' ? " Reason: {$reason}" : ''));
 
-        return $this->back('Payment of ₱' . number_format((float) $payment->amount, 2) . ' verified.');
+        return $this->back("{$user->name}'s account was suspended.");
     }
 
-    /** Admins are never in the Verify Users list; landlords only after uploading a business permit. */
+    public function resumeAccount(Request $request, int $id): RedirectResponse
+    {
+        $user = User::where('role', '!=', 'admin')->find($id);
+        if (! $user) return $this->back('err:Account not found.');
+        $user->forceFill(['account_suspended_at' => null, 'account_suspension_reason' => null])->save();
+        AdminAuditLog::record($request->user(), 'account.reactivated', 'user', $user->user_id, "Reactivated account {$user->email}.");
+
+        return $this->back("{$user->name}'s account was reactivated.");
+    }
+
     private function reviewable(int $id): ?User
     {
-        return User::reviewable()->find($id);
+        return User::reviewable()->where('verified', false)->whereNull('verification_rejected_at')->find($id);
     }
 
-    private function back(string $msg): RedirectResponse
+    private function back(string $message): RedirectResponse
     {
-        return redirect()->to(Pages::backTo('admin.dashboard'))->with('msg', $msg);
+        return redirect()->route('admin.dashboard')->with('msg', $message);
     }
 }

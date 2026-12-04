@@ -68,7 +68,7 @@ class LandlordTenantsRepairsTest extends TestCase
         $k = $this->rent($kenneth, $black, '2026-12-01', '2027-01-01');
         $m = $this->rent($maria, $lovely, '2026-08-01', '2027-05-31', ['accepted_at' => '2026-07-30 10:00:00', 'payment_status' => 'Paid']);
         $a = $this->rent($ana, $lovely, '2026-06-15', '2026-12-12', ['accepted_at' => '2026-06-10 10:00:00', 'payment_status' => 'Delayed']);
-        Payment::create(['user_id' => $maria->user_id, 'amount' => 5000, 'date' => '2026-11-01', 'status' => 'Verified']);
+        Payment::create(['user_id' => $maria->user_id, 'tenancy_id' => $m->tenant_id, 'amount' => 5000, 'date' => '2026-11-01', 'status' => 'Verified']);
         // Not shown: someone who moved out, and another landlord's tenant.
         $this->rent($this->user('x@gmail.com', 'tenant', 'Former Tenant'), $lovely, '2026-01-01', '2026-06-01', ['status' => 'Left']);
         $this->rent($this->user('y@gmail.com', 'tenant', 'Not Mine'), $this->room('Their Room', 2, $this->user('o@gmail.com', 'landlord')), '2026-01-01', '2027-01-01');
@@ -225,10 +225,11 @@ class LandlordTenantsRepairsTest extends TestCase
         $this->post('/landlord/maintenance/status', ['request_id' => $req->request_id, 'reply_only' => '1', 'landlord_note' => 'Secret plumber name']);
         $this->assertSame(0, $maria->unreadNotifications()->count());
 
-        // The admin's button tells the tenant too.
+        // Admin no longer operates property repairs; the landlord owns this workflow.
         $req2 = $this->repair($maria, $room, 'Pending', 'Window');
-        $this->actingAs($this->user('admin@gmail.com', 'admin'))->post('/admin/maintenance/status', ['request_id' => $req2->request_id, 'status' => 'In Progress']);
-        $this->assertSame('The RSYNC admin started work on your request "Window".', $maria->unreadNotifications()->first()->data['message']);
+        $this->actingAs($this->user('admin@gmail.com', 'admin'))->post('/admin/maintenance/status', ['request_id' => $req2->request_id, 'status' => 'In Progress'])->assertNotFound();
+        $this->assertSame('Pending', $req2->fresh()->status);
+        $this->assertSame(0, $maria->unreadNotifications()->count());
     }
 
     public function test_a_failing_email_never_stops_a_repair_change(): void

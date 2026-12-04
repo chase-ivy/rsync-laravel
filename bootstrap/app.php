@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
+            'account.active' => \App\Http\Middleware\EnsureAccountActive::class,
             'throttle' => \App\Http\Middleware\ThrottlePerRoute::class,   // one counter per route, same limits
         ]);
         

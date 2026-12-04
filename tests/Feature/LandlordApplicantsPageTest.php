@@ -23,6 +23,7 @@ class LandlordApplicantsPageTest extends TestCase
     {
         $u = User::create(['name' => ucfirst(strtok($email, '@')), 'age' => 30, 'email' => $email, 'password' => Hash::make('x'), 'role' => $role]);
         $u->markEmailAsVerified();
+        if ($u->isOwner()) $this->giveOwnerContractPolicy($u);
 
         return $u;
     }

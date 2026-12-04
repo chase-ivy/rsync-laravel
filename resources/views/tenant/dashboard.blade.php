@@ -2,130 +2,155 @@
 
 @section('title', 'My room · RSYNC')
 
-{{-- Old links (notices saved before the tenant pages were split) end in #payments, #maintenance or #applications:
-     go straight to the page they mean, keeping ?chat= (resources/js/tenant-dashboard.js does the same later). --}}
-@section('head')
-<script>(function(){var m={payments:@json(route('tenant.payments')),maintenance:@json(route('tenant.repairs')),repairs:@json(route('tenant.repairs')),applications:@json(route('tenant.applications'))};var h=location.hash.slice(1);if(Object.prototype.hasOwnProperty.call(m,h)){location.replace(m[h]+location.search);}})();</script>
-@endsection
+@push('head')
+{{-- Old links to one section of the former single dashboard (…/tenant/dashboard#applications, e.g. from an
+     earlier notice) now open that page. The #hash never reaches the server, so it is handled here. --}}
+<script>
+(function () {
+    var pages = {'#payments': '{{ route('tenant.payments') }}', '#maintenance': '{{ route('tenant.maintenance') }}', '#applications': '{{ route('tenant.applications') }}'};
+    if (pages[location.hash]) location.replace(pages[location.hash] + location.search);
+})();
+</script>
+@endpush
 
+@section('page')
 @php
     $me = auth()->user();
     $now = now('Asia/Manila');
-    $firstName = \Illuminate\Support\Str::of($me->name)->trim()->explode(' ')->first();
-    $peso = fn ($v) => '₱' . number_format((float) $v, 0);
-    $chip = ['Pending' => 'wait', 'Verified' => 'av', 'Rejected' => 'oc', 'Cancelled' => 'off'];
+    $hour = (int) $now->format('G');
+    $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
+    $firstName = \Illuminate\Support\Str::of($me->name)->explode(' ')->first();
+    $badge = ['Pending' => 'badge-pend', 'In Progress' => 'badge-prog', 'Completed' => 'badge-av', 'Verified' => 'badge-av', 'Rejected' => 'badge-bad', 'Cancelled' => 'badge-off'];
+    $peso = fn ($v) => '₱' . number_format((float) $v, 2);
+    $firstBooking = $bookings->first();
 @endphp
 
-@section('page')
     <div class="hello">
-        <h1>Hi, {{ $firstName }}</h1>
+        <h1><span class="sr-only">Your Dashboard: </span>{{ $greeting }}, {{ $firstName }}</h1>
+        <p>{{ $now->format('l, F j') }} in Baguio</p>
     </div>
 
-    @include('tenant.partials.flash')
+    <h2 class="sr-only">My room</h2>
 
-    <div class="home-grid">
-        <div class="t-rooms">
-        @forelse ($bookings as $b)
-            @php
-                $start = $b->start_date;
-                $end = $b->end_date;
-                $stay = $b->stayStatus($now);
-                $days = (int) round(($end->getTimestamp() - $start->getTimestamp()) / 86400);
-                // Before the stay starts: "Starts in 3 days"; during it: "30 days left" (never more than the whole stay).
-                $left = min($days, max(0, (int) $now->copy()->startOfDay()->diffInDays($end->copy()->startOfDay(), false)));
-                $stayNote = $stay['state'] === 'upcoming' ? $stay['words'] : $left . ' ' . ($left === 1 ? 'day' : 'days') . ' left';
-                $room = $b->room;
-                $landlord = $room->owner?->name ?? 'The landlord';
-            @endphp
-            <article class="rb t-room" aria-labelledby="room-{{ $b->tenant_id }}-h">
-                <div class="rb-top">
-                    @if ($room->cover_image)
-                        <img src="{{ \App\Support\RoomPhotos::url($room->cover_image) }}" alt="" width="120" height="84" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'rb-nophoto',textContent:'No photo'}))">
-                    @else
-                        <span class="rb-nophoto">No photo</span>
-                    @endif
-                    <div class="rb-id">
-                        <h2 id="room-{{ $b->tenant_id }}-h">{{ $room->room_name }}</h2>
-                        @if ($room->address)<p class="addr"><i class="bx bx-map" aria-hidden="true"></i><span>{{ $room->address }}</span></p>@endif
+    <div class="ov">
+        <div class="ov-main">
+            @forelse ($bookings as $b)
+                @php
+                    $start = $b->start_date;
+                    $end = $b->end_date;
+                    $days = (int) round(($end->getTimestamp() - $start->getTimestamp()) / 86400);
+                    $stay = $b->stayStatus($now);
+                    // Before the stay starts: "Starts in 3 days"; during it: "12 days left of 31" (never more than the total).
+                    $left = min($days, max(0, (int) $now->copy()->startOfDay()->diffInDays($end->copy()->startOfDay(), false)));
+                    $stayNote = $stay['state'] === 'upcoming' ? $stay['words'] : $left . ' ' . ($left === 1 ? 'day' : 'days') . ' left of ' . $days;
+                @endphp
+                <article class="room-sum">
+                    <div class="rs-head">
+                        <div>
+                            <h3>{{ $b->room->room_name }}</h3>
+                            @if ($b->room->address)<p class="rs-addr"><i class="bx bx-map" aria-hidden="true"></i>{{ $b->room->address }}</p>@endif
+                        </div>
+                        <span class="rs-live">{{ $stay['state'] === 'upcoming' ? 'Starts soon' : 'Renting now' }}</span>
                     </div>
-                    <span class="dot {{ $stay['state'] === 'upcoming' ? 'up' : 'av' }}">{{ $stay['state'] === 'upcoming' ? 'Starts soon' : 'Renting now' }}</span>
-                </div>
-                <dl class="rb-grid">
-                    <div><dt>Rent</dt><dd><span class="price">{{ $peso($b->monthly_rent ?? $room->price) }} <span>/ month</span></span></dd></div>
-                    <div><dt>Stay</dt><dd>{{ $start->format('M j, Y') }} to {{ $end->format('M j, Y') }}<span class="sub">{{ $stayNote }}</span></dd></div>
-                    <div><dt>Sharing</dt><dd>{{ (int) $room->current_occupants }} of {{ (int) $room->max_occupants }}<span class="sub">people</span></dd></div>
-                </dl>
 
-                @if ($b->isAccepted())
-                    <p class="t-ok"><i class="bx bx-check-circle" aria-hidden="true"></i>You accepted the contract on {{ $b->accepted_at->copy()->setTimezone('Asia/Manila')->format('M j, Y') }}</p>
-                @else
-                    <div class="t-due">
-                        <i class="bx bx-error-circle" aria-hidden="true"></i>
-                        <span>You have not accepted the contract yet.</span>
-                        <a class="btn btn-line btn-sm" href="{{ route('contracts.show', $b->tenant_id) }}">Accept contract</a>
-                    </div>
-                @endif
+                    <dl class="rs-grid">
+                        <div><dt>Rent</dt><dd>{{ $peso($b->monthly_rent ?? $b->room->price) }} <small>a month</small></dd></div>
+                        <div class="rs-wide"><dt>Stay</dt><dd>{{ $start->format('M d, Y') }} to {{ $end->format('M d, Y') }} <small>{{ $stayNote }}</small></dd></div>
+                        <div><dt>Sharing</dt><dd>{{ (int) $b->room->current_occupants }} of {{ (int) $b->room->max_occupants }} <small>occupants</small></dd></div>
+                    </dl>
 
-                <div class="rb-foot">
-                    {{-- The conversation with the landlord during the stay (the application's messages are linked inside). --}}
-                    @include('partials.chat-button', [
-                        'chatApp' => 't' . $b->tenant_id, 'chatName' => $landlord, 'chatRoom' => $room->room_name,
-                        'chatUnread' => (int) ($unreadTenancy[$b->tenant_id] ?? 0),
-                        'chatLabel' => 'Message landlord', 'chatSr' => 'about ' . $room->room_name,
-                        'chatClass' => 'btn btn-dark',
-                    ])
-                    <a class="btn btn-line" href="{{ route('contracts.show', $b->tenant_id) }}"><i class="bx bx-file" aria-hidden="true"></i>View contract</a>
-                    <a class="btn btn-line" href="{{ route('tenant.repairs') }}#repair-form"><i class="bx bx-wrench" aria-hidden="true"></i>Ask for a repair</a>
-                </div>
-            </article>
-        @empty
-            <section class="card t-none" aria-labelledby="none-h">
-                <span class="t-none-ic" aria-hidden="true"><i class="bx bx-door-open"></i></span>
-                <h2 id="none-h">You are not renting a room yet</h2>
-                <p>Find a room you like and apply. When a landlord makes you a tenant, your room, rent and contract show up here.</p>
-                <div class="t-acts">
-                    <a class="btn btn-dark" href="{{ route('rooms.index') }}"><i class="bx bx-search" aria-hidden="true"></i>Find a room</a>
-                </div>
-                @if ($applications->isNotEmpty())
-                    @php $waiting = $applications->filter(fn ($a) => $a->isActive())->count(); @endphp
-                    <div class="app-sum-wrap">
-                        <h3>Your applications <span class="muted">({{ $waiting }} open)</span></h3>
-                        <ul class="app-sum">
-                            @foreach ($applications->take(3) as $a)
-                                <li>
-                                    <b>{{ $a->room_name }}</b>
-                                    <span class="chip {{ $chip[$a->status] ?? 'off' }}">{{ \App\Models\RoomApplication::statusWord($a->status) }}</span>
-                                    <span>Applied {{ $a->applied_at?->format('M j, Y') ?? 'earlier' }}</span>
-                                </li>
-                            @endforeach
-                        </ul>
-                        <a class="more-link" href="{{ route('tenant.applications') }}">See all applications</a>
+                    <div class="rs-foot">
+                        @if ($b->isAccepted())
+                            <span class="rs-ok"><i class="bx bx-check-circle" aria-hidden="true"></i>Contract accepted</span>
+                            <a href="{{ route('contracts.show', $b->tenant_id) }}" class="btn btn-line btn-sm" target="_blank" rel="noopener"><i class="bx bx-file" aria-hidden="true"></i>View contract</a>
+                        @else
+                            <a href="{{ route('contracts.show', $b->tenant_id) }}" class="btn btn-sun" target="_blank" rel="noopener">Review and accept your contract</a>
+                        @endif
+                        {{-- The conversation with the landlord during the stay (the application's messages are linked inside). --}}
+                        @include('partials.chat-button', [
+                            'chatApp' => 't' . $b->tenant_id, 'chatName' => $b->room->owner?->name ?? 'The landlord', 'chatRoom' => $b->room->room_name,
+                            'chatUnread' => (int) ($unreadTenancy[$b->tenant_id] ?? 0),
+                            'chatLabel' => 'Message landlord', 'chatSr' => 'about ' . $b->room->room_name,
+                            'chatClass' => 'btn btn-line',
+                        ])
                     </div>
-                @endif
-            </section>
-        @endforelse
+                </article>
+            @empty
+                <article class="room-sum">
+                    <h3>No room yet</h3>
+                    <p class="rs-lead">You are not renting a room yet. Browse rooms to find your next home.</p>
+                    <div class="rs-foot">
+                        <a href="{{ route('rooms.index') }}" class="btn btn-ink"><i class="bx bx-search" aria-hidden="true"></i>Find a room</a>
+                    </div>
+                </article>
+            @endforelse
+
+            {{-- "Updates" sits under the room card, or in the side column when there is no room to show. --}}
+            @if ($bookings->isNotEmpty()) @include('tenant.partials.updates') @endif
         </div>
 
-        <section class="card todo" aria-labelledby="todo-h">
-            <h2 id="todo-h">Needs your attention</h2>
-            @if ($attention)
-                <ul class="todo-list">
-                    @foreach ($attention as $item)
-                        <li class="{{ $item['tone'] }}" data-attention="{{ $item['key'] }}">
-                            <span class="todo-ic" aria-hidden="true"><i class="bx {{ $item['icon'] }}"></i></span>
-                            <div><h3>{{ $item['title'] }}</h3><p>{{ $item['text'] }}</p></div>
-                            <a class="btn {{ $item['tone'] === 'due' ? 'btn-amber' : 'btn-line' }}" href="{{ $item['url'] }}">{{ $item['action'] }}</a>
+        <div class="ov-side">
+            @if ($bookings->isEmpty()) @include('tenant.partials.updates') @endif
+            <div class="card notices {{ $unreadCount ? 'has-new' : '' }}">
+                <div class="card-head">
+                    <h3 class="card-title"><i class="bx bx-bell" aria-hidden="true"></i>Notifications @if ($unreadCount)<span class="count" aria-label="{{ $unreadCount }} new">{{ $unreadCount }}</span>@endif</h3>
+                    @if ($unreadCount)
+                    <form method="POST" action="{{ route('tenant.notifications.read') }}">
+                        @csrf
+                        <button type="submit" class="btn btn-line btn-sm">Mark all as read</button>
+                    </form>
+                    @endif
+                </div>
+                @if ($notifications->isEmpty())
+                    <p class="muted">No notifications yet.</p>
+                @else
+                <ul class="notice-list" id="notice-list" data-per-page="3">
+                    @foreach ($notifications as $n)
+                        <li class="{{ $n->read_at ? 'is-read' : 'is-new' }}">
+                            <a href="{{ $n->data['url'] ?? route('contracts.show', (int) ($n->data['tenancy_id'] ?? 0)) }}">{{ $n->data['title'] ?? 'Contract notice' }}</a>@unless ($n->read_at)<span class="new-tag">New</span>@endunless
+                            <p>{{ $n->data['message'] ?? '' }}</p>
+                            <time datetime="{{ $n->created_at?->toIso8601String() }}">{{ $n->created_at?->format('M d, Y \a\t h:i A') }}</time>
                         </li>
                     @endforeach
                 </ul>
-            @else
-                <p class="all-set"><i class="bx bx-check-circle" aria-hidden="true"></i>You're all set. Nothing needs your attention right now.</p>
+                @if ($notifications->count() > 3)
+                {{-- Paging: 3 notices at a time (set up by the page script; without it the list simply scrolls). --}}
+                <div class="notice-pager" hidden>
+                    <button type="button" class="btn btn-line btn-sm" data-notice-prev aria-controls="notice-list"><i class="bx bx-chevron-left" aria-hidden="true"></i>Newer</button>
+                    <span class="notice-pos" aria-live="polite"></span>
+                    <button type="button" class="btn btn-line btn-sm" data-notice-next aria-controls="notice-list">Older<i class="bx bx-chevron-right" aria-hidden="true"></i></button>
+                </div>
+                @endif
+                @endif
+            </div>
+            @if ($firstBooking)
+            <div class="card rent">
+                <h3 class="card-title">Next rent</h3>
+                @if ($nextDue)
+                    <p class="rent-line"><strong>{{ $peso($firstBooking->monthly_rent ?? $firstBooking->room->price) }}</strong> due {{ $nextDue->format('D, M j') }}</p>
+                    @php $inDays = (int) $now->copy()->startOfDay()->diffInDays($nextDue, false); @endphp
+                    <p class="rent-when">{{ $inDays <= 0 ? 'Due today' : ($inDays === 1 ? 'Tomorrow' : 'In ' . $inDays . ' days') }}</p>
+                @else
+                    <p class="rent-line rent-none">No more rent is due under this contract.</p>
+                @endif
+                <div class="rent-foot">
+                    <p>Paid and confirmed: <strong>{{ $peso($paidTotal) }}</strong>@if ($waitingTotal > 0)<br>Waiting for confirmation: <strong>{{ $peso($waitingTotal) }}</strong>@endif</p>
+                    <a href="{{ route('tenant.payments') }}" class="btn btn-line">Record a payment</a>
+                </div>
+            </div>
             @endif
-        </section>
+            <div class="card notices">
+                <div class="card-head"><h3 class="card-title"><i class="bx bx-receipt" aria-hidden="true"></i>Upcoming utility bills</h3><a href="{{ route('tenant.bills') }}">All bills</a></div>
+                @if ($dueBills->isNotEmpty())
+                    <ul class="notice-list">
+                        @foreach ($dueBills as $bill)
+                            <li class="is-new"><a href="{{ route('tenant.bills') }}">{{ $bill->bill_type }} · ₱{{ number_format((float) $bill->amount, 2) }}</a><p>Due {{ $bill->due_date->format('M j, Y') }}@if ($bill->tenancy?->room) · {{ $bill->tenancy->room->room_name }}@endif</p></li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="muted">No unpaid utility bills right now.</p>
+                @endif
+            </div>
+        </div>
     </div>
-@endsection
-
-@section('after')
-{{-- Messages with the landlord (a notice link ?chat=t12 opens it). --}}
-@include('partials.chat-dialog', ['side' => 'tenant'])
 @endsection

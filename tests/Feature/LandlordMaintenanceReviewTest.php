@@ -156,20 +156,17 @@ class LandlordMaintenanceReviewTest extends TestCase
         $this->actingAs($me)->post('/landlord/maintenance/status', ['request_id' => $req->request_id, 'status' => 'In Progress', 'landlord_note' => 'Plumber <comes> Monday']);
 
         $this->actingAs($tenant)->get('/tenant/repairs')->assertOk()
-            ->assertSee('<p class="reply"><b>', false)
+            ->assertSee("Landlord's reply:", false)
             ->assertSee('Plumber &lt;comes&gt; Monday', false)
-            ->assertSee('<span class="chip prog">In progress</span>', false);
-        // My room: the repair is in progress, with the reply, and a button to it.
-        $this->get('/tenant/dashboard')->assertSee('Your repair is in progress')->assertSee('Plumber &lt;comes&gt; Monday', false)
-            ->assertSee('href="' . route('tenant.repairs') . '#repair-' . $req->request_id . '"', false);
+            ->assertSee('In Progress');
     }
 
-    public function test_admin_can_still_update(): void
+    public function test_admin_no_longer_manages_property_maintenance(): void
     {
         $req = $this->request($this->user('me@gmail.com', 'landlord'));
 
-        $this->actingAs($this->user('a@gmail.com', 'admin'))->post('/admin/maintenance/status', ['request_id' => $req->request_id, 'status' => 'Completed']);
+        $this->actingAs($this->user('a@gmail.com', 'admin'))->post('/admin/maintenance/status', ['request_id' => $req->request_id, 'status' => 'Completed'])->assertNotFound();
 
-        $this->assertSame('Completed', $req->fresh()->status);
+        $this->assertSame('Pending', $req->fresh()->status);
     }
 }
