@@ -47,6 +47,7 @@
                     <div class="rb-id">
                         <h2 id="room-{{ $b->tenant_id }}-h">{{ $room->room_name }}</h2>
                         @if ($room->address)<p class="addr"><i class="bx bx-map" aria-hidden="true"></i><span>{{ $room->address }}</span></p>@endif
+                        <p class="addr"><i class="bx bx-star" aria-hidden="true"></i><span><a href="{{ route('rooms.show', $room->room_id) }}#reviews">Rate your room and landlord</a></span></p>
                     </div>
                     <span class="dot {{ $stay['state'] === 'upcoming' ? 'up' : 'av' }}">{{ $stay['state'] === 'upcoming' ? 'Starts soon' : 'Renting now' }}</span>
                 </div>

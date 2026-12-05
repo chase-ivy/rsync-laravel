@@ -20,7 +20,37 @@ class Report extends Model
         'subject',
         'message',
         'status',
+        'type',
     ];
+
+    public const LISTING = 'listing';
+
+    public const LANDLORD = 'landlord';
+
+    /** Reasons to pick from (key => words). The words are saved as the report's subject. */
+    public const LISTING_REASONS = [
+        'fake' => 'Fake or misleading listing',
+        'price' => 'Wrong price or hidden fees',
+        'rented' => 'Room is already rented',
+        'unsafe' => 'Unsafe or not as described',
+        'other' => 'Something else',
+    ];
+
+    public const LANDLORD_REASONS = [
+        'unfair' => 'Unfair conditions or charges',
+        'scam' => 'Scam or asked for money outside the system',
+        'harass' => 'Rude, threatening or harassing',
+        'deposit' => 'Not returning a deposit',
+        'other' => 'Something else',
+    ];
+
+    /** Pending, Reviewed and Resolved are the database's values. A report is "open" until an admin resolves it. */
+    public const OPEN = ['Pending', 'Reviewed'];
+
+    public static function reasons(string $type): array
+    {
+        return $type === self::LANDLORD ? self::LANDLORD_REASONS : self::LISTING_REASONS;
+    }
 
     protected function casts(): array
     {

@@ -1,0 +1,19 @@
+/* RSYNC /feedback: what people say about the website, and the form to add yours. */
+@import './public-nav.css';
+@import './reviews.css';
+
+:root{--ink:#0a0a0f;--ink2:#2e2e3a;--muted:#555564;--bg:#f4f3ef;--amber:#e8a020;--border:rgba(0,0,0,.09);}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);}
+a{color:inherit;}
+.fb{width:min(760px,100% - 32px);margin:0 auto;padding:40px 0 60px;}
+.fb h1{font-family:'Syne',sans-serif;font-size:30px;font-weight:800;}
+.fb .lead{font-size:16px;color:var(--muted);margin-top:6px;}
+.fb-card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:22px;margin-top:22px;scroll-margin-top:90px;}
+.fb-card h2{font-size:19px;margin-bottom:8px;}
+.price-hint{font-size:14px;color:var(--muted);margin-top:8px;}
+.cta-btn{display:block;width:100%;min-height:48px;margin-top:8px;border:0;border-radius:10px;background:var(--ink);color:#fff;font:700 15px 'DM Sans',sans-serif;text-align:center;line-height:48px;cursor:pointer;text-decoration:none;}
+.pager{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:14px;font-size:14px;}
+.pager-btn{padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;text-decoration:none;}
+.pager-btn.is-off{opacity:.5;}
+footer{background:var(--ink);padding:22px 32px;color:rgba(255,255,255,.75);font-size:13px;text-align:center;}

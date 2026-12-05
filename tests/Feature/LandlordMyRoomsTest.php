@@ -123,7 +123,7 @@ class LandlordMyRoomsTest extends TestCase
             'landlord.contract' => route('landlord.contract'),
             'landlord.contracts.edit' => route('landlord.contracts.edit', $tenancy->tenant_id),
         ];
-        $links = [route('landlord.dashboard'), route('landlord.applicants'), route('landlord.tenants'), route('landlord.maintenance'), route('landlord.contract'), route('account'), route('logout')];
+        $links = [route('landlord.dashboard'), route('landlord.applicants'), route('landlord.tenants'), route('landlord.maintenance', ['status' => 'Pending']), route('landlord.maintenance', ['status' => 'In Progress']), route('landlord.maintenance', ['status' => 'Completed']), route('landlord.contract'), route('landlord.reviews'), route('landlord.subscription'), route('account'), route('logout')];
 
         foreach ($pages as $name => $url) {
             $html = $this->actingAs($me)->get($url)->assertOk()->getContent();
@@ -138,7 +138,9 @@ class LandlordMyRoomsTest extends TestCase
 
         // The current page is marked in the tabs: My rooms on the dashboard, Repairs on the maintenance page.
         $this->get(route('landlord.dashboard'))->assertSee('href="' . route('landlord.dashboard') . '" aria-current="page"><i class="bx bx-door-open" aria-hidden="true"></i>My rooms', false);
-        $this->get(route('landlord.maintenance'))->assertSee('href="' . route('landlord.maintenance') . '" aria-current="page"><i class="bx bx-wrench" aria-hidden="true"></i>Repairs', false);
+        // Repairs is a drop-down: its button is marked, and so is the list being shown (New by default).
+        $this->get(route('landlord.maintenance'))->assertSee('aria-expanded="false" aria-controls="pn-drop-l_rep" aria-current="page"', false)
+            ->assertSee('href="' . route('landlord.maintenance', ['status' => 'Pending']) . '" aria-current="page"', false);
     }
 
     public function test_add_room_error_comes_back_with_the_typed_values_on_the_right_step(): void
@@ -148,7 +150,7 @@ class LandlordMyRoomsTest extends TestCase
         // A bad address: step 1, the typed values are kept.
         $this->actingAs($me)->post('/landlord/rooms', [
             'room_name' => 'Room "305"', 'address' => 'abc', 'price' => '3900', 'max_occupants' => '3',
-            'price_type' => 'whole_room', 'amenities' => ['wifi'], 'description' => 'Near SLU',
+            'price_type' => 'whole_room', 'amenities' => ['wifi'], 'description' => 'Near SLU, five minutes by jeepney. Quiet street, no pets.',
         ])->assertRedirect(route('landlord.dashboard'))->assertSessionHasErrors('address');
 
         $this->get('/landlord/dashboard')->assertOk()
@@ -159,11 +161,11 @@ class LandlordMyRoomsTest extends TestCase
             ->assertSee('value="3"', false)
             ->assertSee('id="add_pt_whole_room" required checked', false)
             ->assertSee('id="add_am_wifi" checked', false)
-            ->assertSee('>Near SLU</textarea>', false)
+            ->assertSee('>Near SLU, five minutes by jeepney. Quiet street, no pets.</textarea>', false)
             ->assertSee('<p class="f-err" id="add_address_err" >Please enter the full address of the room (street and barangay).</p>', false);
 
         // No photo: step 2.
-        $this->post('/landlord/rooms', ['room_name' => 'Room 306', 'address' => '12 Lower Magsaysay Ave', 'price' => '3900', 'max_occupants' => '2']);
+        $this->post('/landlord/rooms', ['room_name' => 'Room 306', 'address' => '12 Lower Magsaysay Ave', 'price' => '3900', 'max_occupants' => '2', 'description' => 'Quiet room near the school, with a bed, a study table and a window. No pets.']);
         $this->get('/landlord/dashboard')->assertSee('data-reopen="2"', false)->assertSee('Please choose them again.');
 
         // Nothing was saved, and a fresh page has an empty, closed window again.
