@@ -1,0 +1,20 @@
+/* RSYNC landlord Subscription page: current plan, three plan cards, cancel. Builds on the landlord pages' styles. */
+@import './landlord-dashboard.css';
+
+.sub-now{padding:18px;margin-bottom:18px;}
+.sub-now h2{font-size:18px;margin-bottom:4px;}
+.sub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;align-items:start;}
+.sub-plan{padding:18px;display:grid;gap:8px;}
+.sub-plan.is-now{border:2px solid var(--ink);}
+.sub-plan h3{font-size:18px;}
+.sub-price{font-size:26px;font-weight:800;}
+.sub-price small{font-size:14px;font-weight:500;color:var(--ink2);}
+.sub-plan ul{list-style:none;display:grid;gap:4px;font-size:14px;padding:0;}
+.sub-plan li::before{content:"✓ ";font-weight:700;}
+.sub-plan select{width:100%;padding:10px;border:1.5px solid rgba(0,0,0,.25);border-radius:10px;font:inherit;background:#fff;}
+.sub-plan .btn{width:100%;justify-content:center;}
+.sub-cancel{margin-top:20px;padding:14px 18px;}
+.sub-cancel summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;}
+.sub-cancel form{display:grid;gap:10px;margin-top:8px;}
+.sub-note{font-size:13.5px;color:var(--ink2);}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}

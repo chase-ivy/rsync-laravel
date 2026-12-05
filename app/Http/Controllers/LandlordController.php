@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Review;
 use App\Models\Room;
+use App\Models\Subscription;
 use App\Models\RoomApplication;
 use App\Models\RoomImage;
 use App\Models\Tenancy;
@@ -69,6 +71,7 @@ class LandlordController extends Controller
             'isErr' => $isErr,
             'uploadStatus' => $request->session()->pull('upload_status'),
             'slots' => \App\Support\ViewingTime::slots(),   // "Pick another time" for a viewing
+            'ratings' => Review::summary(Review::LANDLORD, $landlord->user_id),   // "4.5 landlord rating" in the header
             'unreadByRoom' => \App\Support\MessageThread::unreadByRoom($landlord),   // new messages from applicants, per room
         ]);
     }
@@ -84,8 +87,13 @@ class LandlordController extends Controller
     /** POST /landlord/rooms — "Save Room" in the Add Room window. */
     public function store(Request $request): RedirectResponse
     {
-        // A new room always needs a written address.
-        if ($error = $this->validateRoom($request, true)) {
+        // The plan decides whether another room can be added (cancelled, or the plan's room limit reached).
+        [$mayAdd, $why] = Subscription::canAddRoom($request->user());
+        if (! $mayAdd) {
+            return $this->formBack($request, 'add', ['room_name', $why]);
+        }
+        // A new room always needs a written address and a real description (at least Room::DESCRIPTION_MIN characters).
+        if ($error = $this->validateRoom($request, true, true)) {
             return $this->formBack($request, 'add', $error);
         }
         // New rule: a room needs at least one photo (the cover).
@@ -97,13 +105,14 @@ class LandlordController extends Controller
             'owner_id' => $request->user()->user_id,
             'room_name' => $request->input('room_name'),
             'price' => (int) $request->input('price'),
-            'description' => $request->input('description'),
+            'description' => $this->description($request),
             'status' => 'Available',
             'max_occupants' => max(1, (int) $request->input('max_occupants')),
             'latitude' => $this->coordinate($request, 'latitude'),
             'longitude' => $this->coordinate($request, 'longitude'),
             'address' => $this->address($request),
             'amenities' => $this->amenities($request),
+            'utilities' => $this->utilities($request),
             'price_type' => $request->input('price_type') ?: Room::DEFAULT_PRICE_TYPE,
         ]);
         $saved = $this->saveImages($room, $request->file('images', []), self::MAX_IMAGES);
@@ -128,17 +137,18 @@ class LandlordController extends Controller
         }
         // Rooms added before addresses existed may be saved without one (the window asks for it);
         // a room that already has an address can't have it removed.
-        if ($error = $this->validateRoom($request, filled($room->address))) {
+        if ($error = $this->validateRoom($request, filled($room->address), false)) {
             return $this->formBack($request, 'edit', $error);
         }
 
         $room->update([
             'room_name' => $request->input('room_name'),
             'price' => (int) $request->input('price'),
-            'description' => $request->input('description'),
+            'description' => $this->description($request),
             'max_occupants' => max(1, (int) $request->input('max_occupants')),
             'address' => $this->address($request),
             'amenities' => $this->amenities($request),   // unticked boxes are not sent, so a missing list means "none"
+            'utilities' => $this->utilities($request),   // same: nothing ticked = the tenants pay every utility
             // Old forms without the choice keep the room's current price type.
             'price_type' => $request->input('price_type') ?: ($room->price_type ?: Room::DEFAULT_PRICE_TYPE),
         ] + ($request->has('latitude') || $request->has('longitude') ? [   // the form always sends the pin; an empty one removes it
@@ -226,18 +236,23 @@ class LandlordController extends Controller
     }
 
     /** Server-side checks for the Add / Edit form. Returns the first problem as [field, message], or null. */
-    private function validateRoom(Request $request, bool $addressRequired): ?array
+    private function validateRoom(Request $request, bool $addressRequired, bool $descriptionRequired = false): ?array
     {
         $v = Validator::make($request->all(), [
             'room_name' => ['required', 'string', 'max:100'],
             'address' => [$addressRequired ? 'required' : 'nullable', 'string', 'min:5', 'max:255'],
             'amenities' => ['nullable', 'array'],
             'amenities.*' => ['string', 'in:' . implode(',', array_keys(Room::AMENITIES))],
+            'utilities' => ['nullable', 'array'],
+            'utilities.*' => ['string', 'in:' . implode(',', array_keys(Room::UTILITIES))],
             'price' => ['required', 'integer', 'min:0'],
             // The window always sends it (required radio); a request without it keeps the default / current type.
             'price_type' => ['nullable', 'string', 'in:' . implode(',', array_keys(Room::PRICE_TYPES))],
             'max_occupants' => ['required', 'integer', 'min:1', 'max:100'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            // New listings: a real description. Editing an older room may still leave it empty.
+            'description' => $descriptionRequired
+                ? ['required', 'string', 'min:' . Room::DESCRIPTION_MIN, 'max:5000']
+                : ['nullable', 'string', 'max:5000'],
             // Map pin: optional, but latitude and longitude come together.
             'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
@@ -249,6 +264,10 @@ class LandlordController extends Controller
             'address.min' => 'Please enter the full address of the room (street and barangay).',
             'address.max' => 'The address must be 255 characters or fewer.',
             'price_type.in' => 'Please choose whether the price is per person or for the whole room.',
+            'description.required' => 'Please describe the room so tenants know what to expect: the room, the house rules and what is nearby.',
+            'description.min' => 'Please write a little more about the room: at least ' . Room::DESCRIPTION_MIN . ' characters about the room, the house rules and what is nearby.',
+            'utilities.array' => 'Please choose utilities from the list.',
+            'utilities.*.in' => 'Please choose utilities from the list.',
             'amenities.array' => 'Please choose amenities from the list.',
             'amenities.*.in' => 'Please choose amenities from the list.',
             'images.*.image' => 'Only picture files can be uploaded.',
@@ -308,6 +327,22 @@ class LandlordController extends Controller
         $chosen = array_map('strval', (array) $request->input('amenities', []));
 
         return array_values(array_filter(array_keys(Room::AMENITIES), fn ($key) => in_array($key, $chosen, true)));
+    }
+
+    /** Ticked utilities (water, electricity) in the fixed order of Room::UTILITIES (no duplicates). Nothing ticked = []. */
+    private function utilities(Request $request): array
+    {
+        $chosen = array_map('strval', (array) $request->input('utilities', []));
+
+        return array_values(array_filter(array_keys(Room::UTILITIES), fn ($key) => in_array($key, $chosen, true)));
+    }
+
+    /** The description with line breaks kept and the ends trimmed, or null when empty. */
+    private function description(Request $request): ?string
+    {
+        $text = trim(str_replace("\r\n", "\n", (string) $request->input('description', '')));
+
+        return $text === '' ? null : $text;
     }
 
     /** A map coordinate from the form, rounded to 7 decimals (about 1 cm), or null when empty. */

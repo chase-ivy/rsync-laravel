@@ -1,12 +1,13 @@
-/* RSYNC landlord Repairs page: a board with New / In progress / Done. Phones: one column at a time
-   (a three-part switch at the top), nothing scrolls sideways. Builds on the landlord pages' styles. */
+/* RSYNC landlord Repairs page: one list at a time (New / In progress / Done, chosen from the Repairs
+   drop-down in the top bar), nothing scrolls sideways. Builds on the landlord pages' styles. */
 @import './landlord-dashboard.css';
 
-.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;}
-.col{background:#ebe9e3;border-radius:var(--r);padding:12px;}
-.col h2{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;padding:2px 4px 10px;}
-.col h2 .n{font-size:14px;font-weight:700;color:var(--ink2);background:#fff;border-radius:999px;padding:0 9px;line-height:22px;}
-.col h2 .dot{font-size:16px;font-weight:700;color:var(--ink);}
+.rq-list-wrap{max-width:1100px;}
+.rq-list-h{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;padding:2px 2px 12px;}
+.rq-list-h .n{font-size:14px;font-weight:700;color:var(--ink2);background:#ebe9e3;border-radius:999px;padding:0 9px;line-height:22px;}
+.rq-list-h .dot{font-size:17px;font-weight:700;color:var(--ink);}
+.rq-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;align-items:start;}
+.rq-list .rq+.rq{margin-top:0;}
 .dot.new::before{background:#d97706;}
 .dot.ip::before{background:#2563eb;}
 .dot.ok::before{background:var(--green);}
@@ -28,8 +29,6 @@
 .rq-act .btn{width:100%;padding:0 10px;}
 .rq-act .btn:only-child,.rq-act .rq-wide:nth-child(odd){grid-column:1/-1;}
 
-.rq-seg{display:none;}
-
 /* Reply window */
 .reply-what{font-size:15px;color:var(--ink2);margin-bottom:12px;padding:8px 12px;background:var(--soft);border-radius:10px;overflow-wrap:anywhere;}
 .reply-label{display:block;font-weight:600;font-size:14.5px;margin-bottom:6px;}
@@ -43,17 +42,8 @@
 }
 @media (max-width:900px){
     .wrap{width:calc(100% - 32px);padding:18px 0 28px;}
-    .board{grid-template-columns:1fr;}
     .rq-act{grid-template-columns:repeat(2,minmax(0,1fr));}
     .rq-act .btn{min-height:48px;}
-    .rq-seg:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:#e6e4dd;border-radius:12px;margin-bottom:12px;}
-    .rq-seg button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;border:0;border-radius:9px;background:none;font-size:14.5px;font-weight:600;color:var(--ink2);line-height:1.2;cursor:pointer;}
-    .rq-seg button b{font-size:16px;}
-    .rq-seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.1);}
-    /* With the switch: only the chosen column, without its own heading (the switch says which it is). */
-    .board.is-tabbed .col{background:none;padding:0;}
-    .board.is-tabbed .col h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
-    .board.is-tabbed .col[data-shown="0"]{display:none;}
 }
 @media (max-width:360px){
     .rq-act{grid-template-columns:1fr;}

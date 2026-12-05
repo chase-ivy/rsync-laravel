@@ -52,6 +52,16 @@
 .pn-pop a i{font-size:21px;}
 .pn-pop hr{border:0;border-top:1px solid var(--pn-line);margin:6px 0;}
 
+/* A top-bar tab that opens a small list (landlord Repairs). Reuses the account menu's panel look. */
+.pn-drop{position:relative;}
+.pn-drop .pn-tl{border:0;cursor:pointer;}
+.pn-drop .pn-tl:not([aria-current="page"]){background:none;}
+.pn-drop .pn-tl[aria-expanded="true"]{background:rgba(0,0,0,.05);color:var(--pn-ink);}
+.pn-caret{font-size:18px !important;vertical-align:middle;margin-left:2px;transition:transform .15s;}
+.pn-tl[aria-expanded="true"] .pn-caret{transform:rotate(180deg);}
+.pn-drop-pop{left:0;right:auto;width:210px;z-index:520;}
+.pn-drop-pop a[aria-current="page"]{background:var(--pn-soft);font-weight:700;}
+
 /* Phone-only parts */
 .pn-tabs,.pn-phone-ava{display:none;}
 .pn-tabs{position:fixed;left:0;right:0;bottom:0;height:calc(68px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--pn-line);grid-template-columns:repeat(4,1fr);z-index:505;}
