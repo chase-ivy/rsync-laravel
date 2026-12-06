@@ -100,7 +100,7 @@ class EmailVerificationTest extends TestCase
         $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123'])
             ->assertRedirect(route('tenant.dashboard'));
         $this->get('/tenant/dashboard')->assertOk()->assertSee('Please verify your email');
-        $this->get('/logout');
+        $this->post('/logout');
 
         $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);   // again right away
         Notification::assertSentToTimes($user, VerifyEmail::class, 1);

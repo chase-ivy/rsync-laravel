@@ -21,6 +21,17 @@ class Payment extends Model
         'amount',
         'date',
         'status',
+        'method',
+        'reference',
+        'note',
+    ];
+
+    /** Ways to pay and what the tenant should do. Shown on the payment form (Recognition rather than recall). */
+    public const METHODS = [
+        'cash' => ['label' => 'Cash', 'help' => 'Hand the money to your landlord, then record it here.', 'needs_reference' => false],
+        'gcash' => ['label' => 'GCash', 'help' => 'Send to the number your landlord gave you, then enter the GCash reference number.', 'needs_reference' => true],
+        'bank' => ['label' => 'Bank transfer', 'help' => 'Transfer to your landlord\'s account, then enter the transaction reference number.', 'needs_reference' => true],
+        'other' => ['label' => 'Other', 'help' => 'Tell your landlord how you paid, then record it here.', 'needs_reference' => false],
     ];
 
     protected function casts(): array

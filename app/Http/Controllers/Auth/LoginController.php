@@ -32,6 +32,13 @@ class LoginController extends Controller
     /** GET /login — the sign-in page. */
     public function show(Request $request)
     {
+        // Already logged in: no need to see the form again.
+        if ($request->user()) {
+            $request->session()->reflash();   // keep a message such as "You do not have access to that page."
+
+            return redirect()->route($request->user()->homeRoute());
+        }
+
         return $this->page($request, $request->session()->pull('reset_success') ?? $request->session()->get('status'));
     }
 
@@ -69,6 +76,14 @@ class LoginController extends Controller
             ]);
         }
 
+        // A suspended account cannot log in (checked after the password, so the page does not reveal which emails exist).
+        if ($user->account_suspended_at) {
+            return $this->page($request, null, [
+                'email' => $email,
+                'loginError' => 'This account is suspended. Contact RSYNC support if you think this is a mistake.',
+            ]);
+        }
+
         RateLimiter::clear($triesKey);
         RateLimiter::clear($lockKey);
 
@@ -85,7 +100,11 @@ class LoginController extends Controller
             defer(fn () => rescue(fn () => $user->sendEmailVerificationNotification()));   // a mail error is logged
         }
 
-        return redirect()->route($user->homeRoute());
+        // Visibility of system status: tell the person the login worked (the dashboards show the 'msg' flash).
+        $first = Str::of((string) $user->name)->explode(' ')->first();
+
+        return redirect()->route($user->homeRoute())
+            ->with('msg', $first ? "Welcome back, {$first}." : 'You are logged in.');
     }
 
     /** The sign-in page. $extra: email (to keep it typed), loginError, lockSeconds. */
@@ -120,13 +139,26 @@ class LoginController extends Controller
         return ['login-tries:' . $key, 'login-lock:' . $key];
     }
 
-    /** GET or POST /logout — same as logout.php: end the session, go to login. */
+    /**
+     * GET /logout asks "Log out?" first (Cancel goes back to the person's own page).
+     * A GET link can no longer end a session by itself: another website could trigger it.
+     */
+    public function confirmLogout(Request $request)
+    {
+        if (! $request->user()) {
+            return redirect()->route('login');
+        }
+
+        return view('auth.logout', ['backRoute' => $request->user()->homeRoute()]);
+    }
+
+    /** POST /logout — end the session, go to login with a confirmation message. */
     public function logout(Request $request)
     {
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route('login')->with('status', 'You have been logged out.');
     }
 }

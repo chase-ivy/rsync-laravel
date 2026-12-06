@@ -21,11 +21,7 @@ class ContractController extends Controller
         $tenancy->load(['user', 'room.owner']);
         $viewer = $request->user();
 
-        $isTenant = (int) $tenancy->user_id === (int) $viewer->user_id;
-        $allowed = $viewer->role === 'admin'
-            || $isTenant
-            || ($viewer->isOwner() && $tenancy->room && (int) $tenancy->room->owner_id === (int) $viewer->user_id);
-        abort_unless($allowed, 403);
+        $isTenant = $this->authorizeViewer($viewer, $tenancy);
 
         // The tenant opened their contract: notices about it on the dashboard count as read.
         // One UPDATE for all of them (was one per notice).
@@ -51,12 +47,56 @@ class ContractController extends Controller
             'tenant' => $tenancy->user,
             'room' => $tenancy->room,
             'landlord' => $tenancy->room?->owner,
+            'state' => $tenancy->leaseState(),
             'months' => $start && $end ? max(1, (int) round($start->floatDiffInMonths($end))) : null,
             'backRoute' => $viewer->homeRoute(),
             // Only the tenant of this contract can accept it, and only while it is Active.
             'canAccept' => $isTenant && $viewer->role === 'tenant' && $tenancy->status === 'Active' && ! $tenancy->isAccepted(),
             'msg' => $isErr ? substr($msg, 4) : $msg,
             'isErr' => $isErr,
+        ]);
+    }
+
+    /** The tenant of the contract, the landlord who owns the room, and admins. Returns true when the viewer is the tenant. */
+    private function authorizeViewer($viewer, Tenancy $tenancy): bool
+    {
+        $isTenant = (int) $tenancy->user_id === (int) $viewer->user_id;
+        $allowed = $viewer->role === 'admin'
+            || $isTenant
+            || ($viewer->isOwner() && $tenancy->room && (int) $tenancy->room->owner_id === (int) $viewer->user_id);
+        abort_unless($allowed, 403);
+
+        return $isTenant;
+    }
+
+    /**
+     * GET /contracts/{tenancy}/download: the agreement as a file (same people as the contract page).
+     * A real PDF when the PDF package is installed (composer require barryvdh/laravel-dompdf);
+     * without it, a self-contained web page file that opens in any browser and can be printed to PDF.
+     */
+    public function download(Request $request, Tenancy $tenancy)
+    {
+        $tenancy->load(['user', 'room.owner']);
+        $this->authorizeViewer($request->user(), $tenancy);
+
+        $code = AdminTenantController::code($tenancy->tenant_id);
+        $data = [
+            'contract' => $tenancy,
+            'terms' => $tenancy->contractTerms(),
+            'code' => $code,
+            'tenant' => $tenancy->user,
+            'room' => $tenancy->room,
+            'landlord' => $tenancy->room?->owner,
+            'state' => $tenancy->leaseState(),
+        ];
+
+        if (class_exists(\Barryvdh\DomPDF\Facade\Pdf::class)) {
+            return \Barryvdh\DomPDF\Facade\Pdf::loadView('contracts.pdf', $data)->setPaper('a4')->download("rsync-contract-{$code}.pdf");
+        }
+
+        return response(view('contracts.pdf', $data)->render(), 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"rsync-contract-{$code}.html\"",
         ]);
     }
 

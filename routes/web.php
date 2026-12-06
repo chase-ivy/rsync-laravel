@@ -59,7 +59,8 @@ Route::view('/how-it-works', 'how-it-works')->name('how');   // new: the steps f
 // Login / logout (login.php, logout.php)
 Route::get('/login', [LoginController::class, 'show'])->name('login');
 Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
-Route::match(['get', 'post'], '/logout', [LoginController::class, 'logout'])->name('logout');
+Route::get('/logout', [LoginController::class, 'confirmLogout'])->name('logout.confirm');   // "Log out?" page (Cancel / Log out)
+Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
 // Registration (registration.php)
 Route::get('/register', [RegisterController::class, 'show'])->name('register');
@@ -115,6 +116,7 @@ Route::middleware('auth')->prefix('notices')->name('notices.')->group(function (
 
 // Printable rental agreement: the tenant, the room's landlord and admins (checked in the controller).
 Route::get('/contracts/{tenancy}', [ContractController::class, 'show'])->middleware('auth')->whereNumber('tenancy')->name('contracts.show');
+Route::get('/contracts/{tenancy}/download', [ContractController::class, 'download'])->middleware(['auth', 'throttle:20,1'])->whereNumber('tenancy')->name('contracts.download');
 // The tenant of the contract accepts it ("I agree"); checked again in the controller.
 Route::post('/contracts/{tenancy}/accept', [ContractController::class, 'accept'])->middleware(['role:tenant', 'verified', 'throttle:10,1'])->whereNumber('tenancy')->name('contracts.accept');
 
@@ -138,6 +140,7 @@ Route::middleware('role:tenant')->group(function () {
     Route::middleware('verified')->group(function () {
         Route::post('/tenant/maintenance', [TenantRequestController::class, 'storeMaintenance'])->name('tenant.maintenance.store');
         Route::post('/tenant/payments', [TenantRequestController::class, 'storePayment'])->name('tenant.payments.store');
+        Route::post('/tenant/maintenance/{id}/cancel', [TenantRequestController::class, 'cancelMaintenance'])->whereNumber('id')->middleware('throttle:20,1')->name('tenant.maintenance.cancel');
         Route::post('/tenant/notifications/read', [TenantDashboardController::class, 'markNotificationsRead'])->name('tenant.notifications.read');
         // New: the tenant's own applications (cancel, viewing time).
         Route::middleware('throttle:20,1')->whereNumber('id')->group(function () {
@@ -169,6 +172,7 @@ Route::middleware('role:landlord,sublessor')->prefix('landlord')->name('landlord
         Route::post('/maintenance/status', [MaintenanceController::class, 'updateStatus'])->name('maintenance.status');
         Route::post('/rooms/update', [LandlordController::class, 'update'])->name('rooms.update');
         Route::post('/rooms/delete', [LandlordController::class, 'destroy'])->name('rooms.delete');
+        Route::post('/rooms/status', [LandlordController::class, 'setStatus'])->name('rooms.status');
         Route::post('/rooms/images', [LandlordController::class, 'images'])->name('rooms.images');
         Route::post('/rooms/images/delete', [LandlordController::class, 'destroyImage'])->name('rooms.images.delete');
 
@@ -200,7 +204,10 @@ Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function
     Route::middleware('verified')->group(function () {
         Route::post('/users/{id}/approve', [AdminDashboardController::class, 'approveUser'])->whereNumber('id')->name('users.approve');
         Route::post('/users/{id}/reject', [AdminDashboardController::class, 'rejectUser'])->whereNumber('id')->name('users.reject');
+        Route::post('/users/{id}/suspend', [AdminDashboardController::class, 'suspendAccount'])->whereNumber('id')->name('users.suspend');
+        Route::post('/users/{id}/resume', [AdminDashboardController::class, 'resumeAccount'])->whereNumber('id')->name('users.resume');
         Route::post('/payments/{id}/verify', [AdminDashboardController::class, 'verifyPayment'])->whereNumber('id')->name('payments.verify');
+        Route::post('/payments/{id}/reject', [AdminDashboardController::class, 'rejectPayment'])->whereNumber('id')->name('payments.reject');
         Route::post('/contracts/update', [AdminTenantController::class, 'updateContract'])->name('contracts.update');
         Route::post('/contracts/status', [AdminTenantController::class, 'updateStatus'])->name('contracts.status');
         Route::post('/transactions', [AdminFinanceController::class, 'store'])->name('transactions.store');

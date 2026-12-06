@@ -19,6 +19,17 @@
 
     @if ($msg)<div class="toast {{ $isErr ? 'err' : '' }}">{{ $msg }}</div>@endif
 
+    <!-- REGISTERED USERS -->
+    <div class="card" aria-labelledby="counts-title">
+        <div class="card-header"><h2 id="counts-title">Registered users</h2></div>
+        <div class="financial-grid">
+            <div class="total-card"><h3>Total users</h3><p>{{ $counts['total'] }}</p></div>
+            <div class="total-card"><h3>Tenants</h3><p>{{ $counts['tenants'] }}</p></div>
+            <div class="total-card"><h3>Landlords &amp; sublessors</h3><p>{{ $counts['landlords'] }}</p></div>
+            <div class="total-card"><h3>Suspended</h3><p>{{ $counts['suspended'] }}</p></div>
+        </div>
+    </div>
+
     <!-- FINANCIAL SUMMARY -->
     <div class="card">
         <div class="card-header">
@@ -44,6 +55,43 @@
                 </div>
             @endif
         </div>
+    </div>
+
+    <!-- ACCOUNTS: suspend / restore -->
+    <div class="card" id="accounts">
+        <div class="card-header"><h2>Accounts</h2></div>
+        <div class="tbl-wrap">
+            <table>
+                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                @forelse ($accounts as $a)
+                    <tr>
+                        <td>{{ $a->name }}</td>
+                        <td>{{ $a->email }}</td>
+                        <td>{{ ucfirst($a->role) }}</td>
+                        <td>@if ($a->account_suspended_at)<span class="badge badge-pending">Suspended</span>@if ($a->account_suspension_reason)<br><small>{{ $a->account_suspension_reason }}</small>@endif @else<span class="badge badge-verified">Active</span>@endif</td>
+                        <td>
+                            @if ($a->account_suspended_at)
+                                <form method="POST" action="{{ route('admin.users.resume', $a->user_id) }}" data-confirm="Give {{ $a->name }} access again?">
+                                    @csrf
+                                    <button type="submit" class="btn approve">Restore</button>
+                                </form>
+                            @else
+                                <form method="POST" action="{{ route('admin.users.suspend', $a->user_id) }}" data-confirm="Suspend {{ $a->name }}? They will be logged out and cannot log in until you restore them.">
+                                    @csrf
+                                    <input type="text" name="reason" maxlength="200" placeholder="Reason (optional)" aria-label="Reason for suspending {{ $a->name }}" style="max-width:150px">
+                                    <button type="submit" class="btn delete">Suspend</button>
+                                </form>
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5" class="muted">No accounts yet.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+        {{ $accounts->links('partials.pagination') }}
     </div>
 
     <!-- VERIFY USERS -->
@@ -85,11 +133,11 @@
                         <td><span class="badge badge-pending">Pending</span></td>
                         <td>
                             <div class="action-buttons">
-                                <form method="POST" action="{{ route('admin.users.approve', $u->user_id) }}">
+                                <form method="POST" action="{{ route('admin.users.approve', $u->user_id) }}" data-confirm="Approve {{ $u->name }} as a verified {{ $u->role }}?">
                                     @csrf
                                     <button type="submit" class="btn approve">Approve</button>
                                 </form>
-                                <form method="POST" action="{{ route('admin.users.reject', $u->user_id) }}">
+                                <form method="POST" action="{{ route('admin.users.reject', $u->user_id) }}" data-confirm="Reject {{ $u->name }}'s verification? The account is kept, but not verified.">
                                     @csrf
                                     <button type="submit" class="btn delete">Reject</button>
                                 </form>
@@ -124,10 +172,17 @@
                         <td><span class="badge {{ $p->status === 'Verified' ? 'badge-verified' : 'badge-pending' }}">{{ $p->status }}</span></td>
                         <td>
                             @if ($p->status === 'Pending')
-                                <form method="POST" action="{{ route('admin.payments.verify', $p->payment_id) }}">
+                                <div class="action-buttons">
+                                <form method="POST" action="{{ route('admin.payments.verify', $p->payment_id) }}" data-confirm="Verify this payment of ₱{{ number_format((float) $p->amount, 2) }} from {{ $p->user?->name ?? 'the tenant' }}? It will count in the totals.">
                                     @csrf
                                     <button type="submit" class="btn approve">Verify</button>
                                 </form>
+                                <form method="POST" action="{{ route('admin.payments.reject', $p->payment_id) }}" data-confirm="Reject this payment? The tenant will see it was not accepted and can send it again.">
+                                    @csrf
+                                    <input type="text" name="reason" maxlength="200" placeholder="Reason (optional)" aria-label="Reason for rejecting this payment" style="max-width:150px">
+                                    <button type="submit" class="btn delete">Reject</button>
+                                </form>
+                                </div>
                             @else
                                 <span>Completed</span>
                             @endif

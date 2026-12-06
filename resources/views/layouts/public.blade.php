@@ -16,5 +16,6 @@
 </head>
 <body @yield('body_attrs')>
 @yield('content')
+@include('partials.confirm-forms')
 </body>
 </html>

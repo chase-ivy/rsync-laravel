@@ -106,7 +106,7 @@ class TenantRequestsTest extends TestCase
         $me = $this->user('t@gmail.com');
         $this->rent($me);
 
-        $this->actingAs($me)->post('/tenant/payments', ['amount' => '4500', 'date' => now()->toDateString()])
+        $this->actingAs($me)->post('/tenant/payments', ['amount' => '4500', 'date' => now()->toDateString(), 'method' => 'cash'])
             ->assertRedirect(route('tenant.payments'));
 
         $p = Payment::first();

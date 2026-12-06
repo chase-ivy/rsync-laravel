@@ -111,6 +111,49 @@ class Tenancy extends Model
         return ['state' => 'active', 'days' => $left, 'words' => 'Active'];
     }
 
+    /** A contract can run for at most this many years. */
+    public const MAX_YEARS = 5;
+
+    /** Why this end date cannot be used, or null when it is fine. Dates are 'Y-m-d'. */
+    public static function endDateProblem(string $start, string $end): ?string
+    {
+        if ($end <= $start) {
+            return 'The end date must be after the start date.';
+        }
+        if (\Illuminate\Support\Carbon::parse($end)->greaterThan(\Illuminate\Support\Carbon::parse($start)->addYears(self::MAX_YEARS))) {
+            return 'A contract can be at most ' . self::MAX_YEARS . ' years long.';
+        }
+
+        return null;
+    }
+
+    /**
+     * The contract's state in plain words, for the contract page and the PDF:
+     * Starts soon / Active / Ending soon (30 days or less) / Expired (end date passed, still not moved out) / Ended (moved out).
+     * Returns [label, hint].
+     */
+    public function leaseState(): array
+    {
+        $today = now('Asia/Manila')->startOfDay();
+        $start = $this->start_date?->copy()->startOfDay();
+        $end = $this->end_date?->copy()->startOfDay();
+
+        if ($this->status !== 'Active') {
+            return ['Ended', 'The tenant has moved out.'];
+        }
+        if ($end && $end->lt($today)) {
+            return ['Expired', 'The end date has passed. The landlord can extend the contract or end the stay.'];
+        }
+        if ($start && $start->gt($today)) {
+            return ['Starts soon', 'The stay begins on ' . $start->format('M j, Y') . '.'];
+        }
+        if ($end && $today->diffInDays($end) <= 30) {
+            return ['Ending soon', 'Ends in ' . (int) $today->diffInDays($end) . ' day(s).'];
+        }
+
+        return ['Active', 'The contract is running.'];
+    }
+
     /** True when the tenant has accepted the current version of this contract. */
     public function isAccepted(): bool
     {

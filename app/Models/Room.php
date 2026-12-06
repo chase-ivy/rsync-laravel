@@ -36,6 +36,11 @@ class Room extends Model
         'price_type',
     ];
 
+    /** The three statuses of the Room Page rule: Available, Occupied (full) or Under Maintenance (set by the landlord). */
+    public const STATUS_AVAILABLE = 'Available';
+    public const STATUS_OCCUPIED = 'Occupied';
+    public const STATUS_MAINTENANCE = 'Under Maintenance';
+
     /** How the price is meant: key saved in the database => label in the Add / Edit Room window. */
     public const PRICE_TYPES = [
         'per_person' => 'Per person (each tenant pays this)',
@@ -108,10 +113,29 @@ class Room extends Model
     }
 
 
-       /** Only rooms with a free slot (fewer Active tenants than max_occupants). Full rooms are hidden from the public lists. */
+    public function isUnderMaintenance(): bool
+    {
+        return $this->status === self::STATUS_MAINTENANCE;
+    }
+
+    /**
+     * Sets Available / Occupied from the number of Active tenants (Occupied only when the room is full).
+     * A room the landlord put Under Maintenance stays that way until the landlord changes it.
+     */
+    public function syncStatus(): void
+    {
+        if ($this->isUnderMaintenance()) {
+            return;
+        }
+        $current = $this->tenancies()->where('status', 'Active')->count();
+        $this->update(['status' => $current >= max(1, (int) $this->max_occupants) ? self::STATUS_OCCUPIED : self::STATUS_AVAILABLE]);
+    }
+
+    /** Only rooms with a free slot (fewer Active tenants than max_occupants). Full and maintenance rooms are hidden from the public lists. */
     public function scopeWithOpenSlots(Builder $query): Builder
     {
-        return $query->whereRaw(
+        return $query->where(fn ($q) => $q->whereNull('rooms.status')->orWhere('rooms.status', '!=', self::STATUS_MAINTENANCE))
+            ->whereRaw(
             "(SELECT COUNT(*) FROM tenants WHERE tenants.room_id = rooms.room_id AND tenants.status = 'Active') < COALESCE(rooms.max_occupants, 1)"
         );
     }

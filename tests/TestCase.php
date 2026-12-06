@@ -7,6 +7,15 @@ use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** Only the "Verify Users" card of the admin dashboard (the Accounts card above it lists every user). */
+    protected function verifyUsersCard(string $html): string
+    {
+        $start = strpos($html, 'id="users"');
+        $end = strpos($html, 'id="payments"');
+
+        return $start !== false && $end !== false ? substr($html, $start, $end - $start) : $html;
+    }
+
     /**
      * SAFETY: tests wipe and rebuild their database. This check runs as soon as the test
      * application boots — BEFORE any database work — and refuses everything except a

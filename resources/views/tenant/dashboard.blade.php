@@ -54,6 +54,16 @@
                 <dl class="rb-grid">
                     <div><dt>Rent</dt><dd><span class="price">{{ $peso($b->monthly_rent ?? $room->price) }} <span>/ month</span></span></dd></div>
                     <div><dt>Stay</dt><dd>{{ $start->format('M j, Y') }} to {{ $end->format('M j, Y') }}<span class="sub">{{ $stayNote }}</span></dd></div>
+                    @php
+                        // Payment status at a glance: the newest payment, and when the next rent is due.
+                        $lastPay = $payments->sortByDesc(fn ($p) => ($p->date?->format('Y-m-d') ?? '') . str_pad((string) $p->payment_id, 10, '0', STR_PAD_LEFT))->first();
+                        $payWord = ['Verified' => 'Paid and confirmed', 'Pending' => 'Waiting for confirmation', 'Rejected' => 'Not accepted, send it again'];
+                        $payChip = ['Verified' => 'av', 'Pending' => 'wait', 'Rejected' => 'off'];
+                    @endphp
+                    <div><dt>Payment</dt><dd>
+                        @if ($lastPay)<span class="chip {{ $payChip[$lastPay->status] ?? 'off' }}">{{ $payWord[$lastPay->status] ?? $lastPay->status }}</span>@else<span class="chip off">No payment yet</span>@endif
+                        <span class="sub">@if ($nextDue)Next rent due {{ $nextDue->format('D, M j') }}@else No more rent is due @endif · <a href="{{ route('tenant.payments') }}">Payments</a></span>
+                    </dd></div>
                     <div><dt>Sharing</dt><dd>{{ (int) $room->current_occupants }} of {{ (int) $room->max_occupants }}<span class="sub">people</span></dd></div>
                 </dl>
 

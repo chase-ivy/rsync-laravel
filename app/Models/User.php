@@ -50,6 +50,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'age' => 'integer',
             'verified' => 'boolean',
             'verification_rejected_at' => 'datetime',
+            'account_suspended_at' => 'datetime',
             'business_permit_uploaded_at' => 'datetime',
             'fire_safety_certificate_uploaded_at' => 'datetime',
             'sanitary_permit_uploaded_at' => 'datetime',

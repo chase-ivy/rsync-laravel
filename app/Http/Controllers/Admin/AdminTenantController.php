@@ -90,6 +90,9 @@ class AdminTenantController extends Controller
         if (! $contract) {
             return $this->back('err:Contract not found or no longer active.');
         }
+        if ($problem = Tenancy::endDateProblem((string) $request->input('start_date'), (string) $request->input('end_date'))) {
+            return $this->back('err:' . $problem);
+        }
 
         $contract->update([
             'start_date' => $request->input('start_date'),

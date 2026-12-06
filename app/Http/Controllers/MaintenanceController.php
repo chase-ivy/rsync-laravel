@@ -111,6 +111,10 @@ class MaintenanceController extends Controller
         // Another landlord's request: not allowed.
         abort_unless($req->room && (int) $req->room->owner_id === (int) $request->user()->user_id, 403);
 
+        if ($req->status === 'Cancelled') {
+            return $this->back('err:The tenant cancelled this request.', $filter);
+        }
+
         $old = $req->status;
         $new = $replyOnly ? $old : $request->input('status');
         $what = '"' . Str::limit((string) $req->description, 40) . '"';

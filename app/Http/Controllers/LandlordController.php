@@ -60,10 +60,20 @@ class LandlordController extends Controller
             ->map(fn (RoomApplication $a) => ['room' => $a->room_id, 'id' => $a->user_id, 'name' => $a->user->name])
             ->values();
 
+        // Rent payment summary: payments of the people who rent my rooms. Admin confirms them; the landlord sees the result.
+        $tenantIds = Tenancy::whereIn('room_id', Room::where('owner_id', $landlord->user_id)->select('room_id'))->select('user_id');
+        $monthStart = now('Asia/Manila')->startOfMonth()->toDateString();
+        $paySum = \App\Models\Payment::toBase()->whereIn('user_id', $tenantIds)
+            ->selectRaw("COALESCE(SUM(CASE WHEN status = 'Verified' THEN amount ELSE 0 END), 0) AS confirmed, "
+                . "COALESCE(SUM(CASE WHEN status = 'Verified' AND \"date\" >= ? THEN amount ELSE 0 END), 0) AS month, "
+                . "COALESCE(SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END), 0) AS waiting", [$monthStart])
+            ->first();
+
         $msg = $request->session()->pull('msg');
         $isErr = $msg && str_starts_with($msg, 'err:');
 
         return view('landlord.dashboard', [
+            'paySum' => $paySum,
             'rooms' => $rooms,
             'tenantMap' => $tenantMap,
             'tenantUsers' => $tenantUsers,
@@ -173,6 +183,11 @@ class LandlordController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Unauthorized']);
         }
 
+        // Deleting would also erase the tenants' contracts, so a room with people living in it cannot be deleted.
+        if ($room->activeTenancies()->exists()) {
+            return response()->json(['status' => 'error', 'message' => 'This room still has tenants. Move them out first, then delete the room.'], 422);
+        }
+
         $files = $room->images()->pluck('filename');
         $room->delete();   // its photo rows, tenants and applications are removed by the database (ON DELETE CASCADE)
 
@@ -182,6 +197,31 @@ class LandlordController extends Controller
         }
 
         return response()->json(['status' => 'deleted']);
+    }
+
+    /** POST /landlord/rooms/status — put an empty room Under Maintenance, or make it available again. */
+    public function setStatus(Request $request): RedirectResponse
+    {
+        $room = $this->ownRoom($request, $request->input('room_id'));
+        if (! $room) {
+            return $this->back('err:You can only change your own rooms.');
+        }
+
+        if ($request->input('status') === Room::STATUS_MAINTENANCE) {
+            if ($room->activeTenancies()->exists()) {
+                return $this->back('err:This room has tenants. Move them out before putting it under maintenance.');
+            }
+            $room->update(['status' => Room::STATUS_MAINTENANCE]);
+            \App\Support\RoomFilters::forgetListed();
+
+            return $this->back("{$room->room_name} is now under maintenance and hidden from the room list.");
+        }
+
+        $room->update(['status' => Room::STATUS_AVAILABLE]);
+        $room->syncStatus();
+        \App\Support\RoomFilters::forgetListed();
+
+        return $this->back("{$room->room_name} is available again.");
     }
 
     /** POST /landlord/rooms/images — the photos shown in the Edit Room window. */

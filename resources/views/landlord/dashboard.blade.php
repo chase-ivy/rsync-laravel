@@ -88,6 +88,14 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
         </div>
     @endif
 
+    @if ($rooms->isNotEmpty())
+        <section class="pay-sum" aria-label="Rent payments summary" style="display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px">
+            <div class="flash" style="flex:1 1 180px;margin:0"><p><strong>₱{{ number_format((float) $paySum->month) }}</strong><br><small>Rent confirmed this month</small></p></div>
+            <div class="flash" style="flex:1 1 180px;margin:0"><p><strong>₱{{ number_format((float) $paySum->confirmed) }}</strong><br><small>Rent confirmed in total</small></p></div>
+            <div class="flash" style="flex:1 1 180px;margin:0"><p><strong>{{ (int) $paySum->waiting }}</strong><br><small>{{ (int) $paySum->waiting === 1 ? 'payment' : 'payments' }} waiting for the RSYNC team</small></p></div>
+        </section>
+    @endif
+
     @if ($rooms->isEmpty())
         <div class="empty">
             <h2>No rooms yet</h2>
@@ -105,7 +113,8 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
             $full = $cur >= $max;
             // Status word: the database keeps Available / Occupied (Occupied = someone lives here). The card says
             // whether a space is still free, the same rule the public room list uses.
-            $statusWord = $full ? 'Full' : 'Available';
+            $maint = $row->status === \App\Models\Room::STATUS_MAINTENANCE;
+            $statusWord = $maint ? 'Under maintenance' : ($full ? 'Full' : 'Available');
             $rTen = $tenantMap[$row->room_id] ?? collect();
             $cover = $row->images->sortBy('sort_order')->first();
             $waiting = (int) $row->waiting_count;
@@ -127,7 +136,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
                         <p class="warn"><i class="bx bx-error-circle" aria-hidden="true"></i><span>No address yet. <button type="button" class="link-btn" data-add-address="{{ $rid }}">Add address<span class="sr"> for {{ $row->room_name }}</span></button></span></p>
                     @endif
                 </div>
-                <span class="dot {{ $full ? 'oc' : 'av' }}">{{ $statusWord }}</span>
+                <span class="dot {{ $maint || $full ? 'oc' : 'av' }}">{{ $statusWord }}</span>
             </div>
 
             <dl class="rb-grid">
@@ -168,7 +177,9 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
             @endif
 
             <div class="rb-foot">
-                @if ($full)
+                @if ($maint)
+                    <button type="button" class="btn btn-dark" disabled>Under maintenance</button>
+                @elseif ($full)
                     <button type="button" class="btn btn-dark" disabled>Room is full</button>
                 @else
                     <button type="button" class="btn btn-dark" data-assign="{{ $rid }}" data-room-name="{{ $row->room_name }}"><i class="bx bx-user-plus" aria-hidden="true"></i>Add tenant</button>
@@ -180,6 +191,14 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
                         data-lat="{{ $row->latitude }}" data-lng="{{ $row->longitude }}"
                         data-address="{{ $row->address }}" data-amenities="{{ json_encode(array_values((array) ($row->amenities ?? []))) }}" data-utilities="{{ json_encode(array_values((array) ($row->utilities ?? []))) }}"><i class="bx bx-pencil" aria-hidden="true"></i>Edit room</button>
                 <button type="button" class="btn btn-line" data-applicants="{{ $rid }}" data-room-name="{{ $row->room_name }}"><i class="bx bx-user-check" aria-hidden="true"></i>Applicants @if ($unreadHere)<span class="chat-badge" data-room-badge="{{ $rid }}" data-count="{{ $unreadHere }}">{{ $unreadHere }} new<span class="chat-sr"> {{ $unreadHere === 1 ? 'message' : 'messages' }}</span></span>@endif</button>
+                @if ($maint || $cur === 0)
+                <form method="POST" action="{{ route('landlord.rooms.status') }}" data-confirm="{{ $maint ? 'Make ' . $row->room_name . ' available again?' : 'Put ' . $row->room_name . ' under maintenance? It will be hidden from the room list.' }}">
+                    @csrf
+                    <input type="hidden" name="room_id" value="{{ $rid }}">
+                    <input type="hidden" name="status" value="{{ $maint ? 'Available' : 'Under Maintenance' }}">
+                    <button type="submit" class="btn btn-line"><i class="bx bx-wrench" aria-hidden="true"></i>{{ $maint ? 'Make available' : 'Under maintenance' }}</button>
+                </form>
+                @endif
                 <button type="button" class="btn-quiet push" data-delete-room="{{ $rid }}" data-room-name="{{ $row->room_name }}" data-tenants="{{ $cur }}" data-photos="{{ $row->images->count() }}"><i class="bx bx-trash" aria-hidden="true"></i>Delete room</button>
             </div>
         </article>

@@ -24,13 +24,13 @@
         <div class="toast">You are using the standard format. Change anything you like and save it as your own.</div>
     @endif
 
-    <form method="POST" action="{{ route('landlord.contract.save') }}" class="c-card">
+    <form method="POST" action="{{ route('landlord.contract.save') }}" class="c-card" data-confirm="Save this contract format? It will be used for contracts you create from now on.">
         @csrf
         @include('partials.contract-fields', ['terms' => $terms])
 
         <div class="c-actions">
             <button type="submit" class="btn btn-dark">Save contract format</button>
-            <a href="{{ route('landlord.contract', ['standard' => 1]) }}" class="btn btn-ghost" onclick="return confirm('Replace the boxes with the standard format? Nothing is saved until you click Save.')">Reset to the standard format</a>
+            <a href="{{ route('landlord.contract', ['standard' => 1]) }}" class="btn btn-ghost" data-confirm="Replace the boxes with the standard format? Nothing is saved until you click Save.">Reset to the standard format</a>
             <a href="{{ route('landlord.contract.preview') }}" class="btn btn-amber" target="_blank" rel="noopener">Preview contract</a>
             @if ($savedAt)<span class="t-sub">Last saved {{ $savedAt->format('M j, Y g:i A') }}</span>@endif
         </div>

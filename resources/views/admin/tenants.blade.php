@@ -95,7 +95,7 @@
         @if ($active->isEmpty())
             <p class="muted" style="padding:24px;">No running contracts to update.</p>
         @else
-            <form method="POST" action="{{ route('admin.contracts.update') }}" class="form-grid">
+            <form method="POST" action="{{ route('admin.contracts.update') }}" class="form-grid" data-confirm="Change the dates of this contract? The tenant and landlord will see the new dates.">
                 @csrf
                 <div class="field">
                     <label for="c-contract">Contract</label>
@@ -137,7 +137,7 @@
                         <td>{{ $c->room?->room_name ?? '—' }}</td>
                         <td><span class="badge badge-{{ strtolower($c->payment_status) }}">{{ $c->payment_status }}</span></td>
                         <td>
-                            <form method="POST" action="{{ route('admin.contracts.status') }}" class="inline-form">
+                            <form method="POST" action="{{ route('admin.contracts.status') }}" class="inline-form" data-confirm="Change this tenant's payment status?">
                                 @csrf
                                 <input type="hidden" name="tenant_id" value="{{ $c->tenant_id }}">
                                 <select name="payment_status" aria-label="New status for {{ $c->user?->name }}">
