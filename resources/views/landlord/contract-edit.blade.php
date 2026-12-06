@@ -22,7 +22,7 @@
     @if ($errors->any())<div class="toast err">Please check the fields marked below.</div>@endif
     @if ($standard)<div class="toast">The terms now show the standard format. Click "Save changes" to keep it.</div>@endif
 
-    <form method="POST" action="{{ route('landlord.contracts.update', $contract->tenant_id) }}" class="c-card">
+    <form method="POST" action="{{ route('landlord.contracts.update', $contract->tenant_id) }}" class="c-card" data-confirm="Save these changes to the contract? If the terms changed, the tenant has to accept the contract again.">
         @csrf
         <div class="c-summary">
             <span>Tenant: <strong>{{ $contract->user?->name ?? 'Unknown' }}</strong></span>
@@ -51,7 +51,7 @@
 
         <div class="c-actions">
             <button type="submit" class="btn btn-dark">Save changes</button>
-            <a href="{{ route('landlord.contracts.edit', ['tenancy' => $contract->tenant_id, 'standard' => 1]) }}" class="btn btn-ghost" onclick="return confirm('Replace the terms with the standard format? Nothing is saved until you click Save.')">Reset to the standard format</a>
+            <a href="{{ route('landlord.contracts.edit', ['tenancy' => $contract->tenant_id, 'standard' => 1]) }}" class="btn btn-ghost" data-confirm="Replace the terms with the standard format? Nothing is saved until you click Save.">Reset to the standard format</a>
             <a href="{{ route('contracts.show', $contract->tenant_id) }}" class="btn btn-amber" target="_blank" rel="noopener">View contract</a>
             <a href="{{ route('landlord.tenants') }}" class="btn btn-ghost">Cancel</a>
         </div>

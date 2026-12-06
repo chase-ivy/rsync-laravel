@@ -3,8 +3,8 @@
 @section('title', 'Repairs · RSYNC')
 
 @php
-    $word = ['Pending' => 'Waiting', 'In Progress' => 'In progress', 'Completed' => 'Done'];
-    $chip = ['Pending' => 'wait', 'In Progress' => 'prog', 'Completed' => 'av'];
+    $word = ['Pending' => 'Waiting', 'In Progress' => 'In progress', 'Completed' => 'Done', 'Cancelled' => 'Cancelled'];
+    $chip = ['Pending' => 'wait', 'In Progress' => 'prog', 'Completed' => 'av', 'Cancelled' => 'off'];
     $first = $bookings->first();
     $landlordFirst = fn ($name) => $name ? (explode(' ', trim($name))[0] ?: $name) : null;
     $who = $first ? ($landlordFirst($first->room->owner?->name) ?? 'your landlord') : 'your landlord';
@@ -70,6 +70,12 @@
                                 <p class="reply"><b>{{ $landlordFirst($m->room?->owner?->name) ?? "Landlord's reply" }}:</b> {{ $m->landlord_note }}</p>
                             @endif
                             <span class="date">Sent {{ $m->submitted_at?->format('M j, Y') ?? 'earlier' }}@if ($m->status === 'Completed' && $m->resolved_at) · Done {{ $m->resolved_at->format('M j, Y') }}@endif</span>
+                            @if ($m->status === 'Pending')
+                                <form method="POST" action="{{ route('tenant.maintenance.cancel', $m->request_id) }}" data-confirm="Cancel this repair request?">
+                                    @csrf
+                                    <button type="submit" class="btn btn-line btn-sm"><i class="bx bx-x" aria-hidden="true"></i>Cancel request</button>
+                                </form>
+                            @endif
                         </li>
                     @endforeach
                 </ul>

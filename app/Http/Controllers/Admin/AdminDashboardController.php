@@ -56,7 +56,21 @@ class AdminDashboardController extends Controller
         // Transaction Monitoring (oopPHP::get_transactions: newest 12).
         $transactions = Transaction::orderByDesc('date')->orderByDesc('transaction_id')->limit(12)->get();
 
-        if ($to = Pages::outOfRange($pendingUsers)) {
+        // Registered users (one query) and the accounts list with Suspend / Restore.
+        $byRole = User::query()->selectRaw('role, COUNT(*) as n')->groupBy('role')->pluck('n', 'role');
+        $counts = [
+            'total' => (int) $byRole->sum(),
+            'tenants' => (int) ($byRole['tenant'] ?? 0),
+            'landlords' => (int) (($byRole['landlord'] ?? 0) + ($byRole['sublessor'] ?? 0)),
+            'suspended' => User::whereNotNull('account_suspended_at')->count(),
+        ];
+        $accounts = User::where('role', '!=', 'admin')
+            ->orderByRaw('CASE WHEN account_suspended_at IS NULL THEN 1 ELSE 0 END')
+            ->orderByDesc('created_at')->orderByDesc('user_id')
+            ->simplePaginate(10, ['user_id', 'name', 'email', 'role', 'account_suspended_at', 'account_suspension_reason'], 'accounts_page')
+            ->withQueryString()->fragment('accounts');
+
+        if ($to = Pages::outOfRange($pendingUsers, $accounts)) {
             return redirect($to);
         }
 
@@ -64,6 +78,8 @@ class AdminDashboardController extends Controller
         $isErr = $msg && str_starts_with($msg, 'err:');
 
         return view('admin.dashboard', [
+            'counts' => $counts,
+            'accounts' => $accounts,
             'totalPayments' => $totalPayments,
             'monthlyEarnings' => $monthlyEarnings,
             'monthly' => $monthly,
@@ -112,6 +128,47 @@ class AdminDashboardController extends Controller
         $payment->update(['status' => 'Verified']);
 
         return $this->back('Payment of ₱' . number_format((float) $payment->amount, 2) . ' verified.');
+    }
+
+    /** POST /admin/users/{id}/suspend — the person is logged out on their next click and cannot log in. Nothing is deleted. */
+    public function suspendAccount(Request $request, int $id): RedirectResponse
+    {
+        $user = User::where('role', '!=', 'admin')->find($id);
+        if (! $user || (int) $user->user_id === (int) $request->user()->user_id) {
+            return $this->back('err:That account cannot be suspended from here.');
+        }
+        $reason = trim((string) $request->input('reason', ''));
+        $user->forceFill(['account_suspended_at' => now(), 'account_suspension_reason' => $reason !== '' ? mb_substr($reason, 0, 500) : null])->save();
+
+        return $this->back("{$user->name}'s account was suspended.");
+    }
+
+    /** POST /admin/users/{id}/resume — gives access back. */
+    public function resumeAccount(int $id): RedirectResponse
+    {
+        $user = User::where('role', '!=', 'admin')->find($id);
+        if (! $user) {
+            return $this->back('err:Account not found.');
+        }
+        $user->forceFill(['account_suspended_at' => null, 'account_suspension_reason' => null])->save();
+
+        return $this->back("{$user->name} can log in again.");
+    }
+
+    /** POST /admin/payments/{id}/reject — the tenant sees "Not accepted" (with the reason) and can send it again. */
+    public function rejectPayment(Request $request, int $id): RedirectResponse
+    {
+        $payment = Payment::find($id);
+        if (! $payment) {
+            return $this->back('err:Payment not found.');
+        }
+        if ($payment->status !== 'Pending') {
+            return $this->back('err:Only a payment that is still waiting can be rejected.');
+        }
+        $reason = trim((string) $request->input('reason', ''));
+        $payment->update(['status' => 'Rejected', 'note' => $reason !== '' ? mb_substr($reason, 0, 200) : null]);
+
+        return $this->back('Payment of ₱' . number_format((float) $payment->amount, 2) . ' was rejected.');
     }
 
     /** Admins are never in the Verify Users list; landlords only after uploading a business permit. */

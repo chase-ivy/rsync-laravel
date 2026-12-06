@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Notifications\ApplicationNotice;
 use App\Notifications\ContractNotice;
+use App\Notifications\InquiryNotice;
 use App\Notifications\RepairNotice;
 use App\Notifications\TenancyNotice;
 use Illuminate\Notifications\DatabaseNotification;
@@ -39,6 +40,7 @@ class Notices
     {
         return match (true) {
             $type === RepairNotice::class => 'bx-wrench',
+            $type === InquiryNotice::class => 'bx-help-circle',
             $type === TenancyNotice::class => 'bx-message-rounded-dots',
             $type === ContractNotice::class => 'bx-file',
             $kind === ApplicationNotice::MESSAGE => 'bx-message-rounded-dots',

@@ -12,7 +12,7 @@
         @if ($cover)
             <img src="{{ $cover }}" alt="" loading="lazy" decoding="async" width="400" height="250" onerror="this.outerHTML='<span class=\'no-img\'>No photo yet</span>'">
         @else<span class="no-img">No photo yet</span>@endif
-        <span class="chip {{ strtolower((string) $r->status) }}">{{ $r->status }}</span>
+        <span class="chip {{ \Illuminate\Support\Str::slug((string) $r->status) }}">{{ $r->status }}</span>
     </a>
     <div class="c-body">
         <h3 class="c-name"><a href="{{ $url }}">{{ $r->room_name }}</a></h3>

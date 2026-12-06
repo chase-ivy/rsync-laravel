@@ -81,7 +81,7 @@ class RoomPriceTypeTest extends TestCase
     public function test_add_room_saves_the_price_type(): void
     {
         $landlord = $this->user('l@gmail.com', 'landlord');
-        $form = ['room_name' => 'Room 9', 'address' => '12 Session Rd, Baguio', 'price' => 6000, 'max_occupants' => 3, 'images' => [UploadedFile::fake()->image('a.jpg')]];
+        $form = ['room_name' => 'Room 9', 'address' => '12 Session Rd, Baguio', 'price' => 6000, 'max_occupants' => 3, 'description' => 'Quiet room near the school, with a bed, a study table and a window. No pets.', 'images' => [UploadedFile::fake()->image('a.jpg')]];
 
         $this->actingAs($landlord)->post('/landlord/rooms', $form + ['price_type' => 'whole_room'])->assertRedirect('/landlord/dashboard');
         $this->assertSame('whole_room', Room::where('room_name', 'Room 9')->value('price_type'));
@@ -96,7 +96,7 @@ class RoomPriceTypeTest extends TestCase
         $landlord = $this->user('l@gmail.com', 'landlord');
 
         $this->actingAs($landlord)->post('/landlord/rooms', [
-            'room_name' => 'Room 9', 'address' => '12 Session Rd, Baguio', 'price' => 6000, 'max_occupants' => 3,
+            'room_name' => 'Room 9', 'address' => '12 Session Rd, Baguio', 'price' => 6000, 'max_occupants' => 3, 'description' => 'Quiet room near the school, with a bed, a study table and a window. No pets.',
             'price_type' => 'per_bed', 'images' => [UploadedFile::fake()->image('a.jpg')],
         ])->assertSessionHas('msg', 'err:Please choose whether the price is per person or for the whole room.');
 

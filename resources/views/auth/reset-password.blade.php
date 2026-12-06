@@ -18,7 +18,7 @@
             <label for="pw">New Password</label>
             <div class="inp-wrap">
                 <input type="password" id="pw" name="password" placeholder="••••••••" minlength="8" required autofocus autocomplete="new-password">
-                <i class="bx bx-show" onclick="togglePw()" style="cursor:pointer"></i>
+                <button type="button" class="pw-toggle" onclick="togglePw(this)" aria-label="Show password" aria-pressed="false" aria-controls="pw"><i class="bx bx-show" aria-hidden="true"></i></button>
             </div>
             <ul class="pw-rules" data-pw-rules aria-live="polite">
                 <li data-rule="length"><i class="bx bx-circle"></i> At least 8 characters</li>

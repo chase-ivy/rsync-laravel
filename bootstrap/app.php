@@ -20,6 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Render (and most hosts) put a proxy in front of the app that handles HTTPS.
         // Trusting it makes links, redirects and secure cookies use https://.
         $middleware->trustProxies(at: '*');
+
+        // Private pages are never cached by the browser (Back button after logout, shared computers).
+        $middleware->appendToGroup('web', \App\Http\Middleware\NoStoreForAuthenticated::class);
+        // A suspended account is logged out on its next request.
+        $middleware->appendToGroup('web', \App\Http\Middleware\EnsureAccountActive::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

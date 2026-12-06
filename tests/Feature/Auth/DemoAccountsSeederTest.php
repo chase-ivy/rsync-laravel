@@ -45,7 +45,7 @@ class DemoAccountsSeederTest extends TestCase
 
         foreach ($cases as [$email, $password, $target]) {
             $this->post('/login', ['email' => $email, 'password' => $password])->assertRedirect($target);
-            $this->get('/logout');
+            $this->post('/logout');
         }
     }
 

@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 /**
- * Replaces maintenance.php: the landlord's Repairs page, a board with three columns
- * New / In progress / Done (the database keeps Pending / In Progress / Completed).
+ * Replaces maintenance.php: the landlord's Repairs page. The top bar has a Repairs drop-down with three lists,
+ * New / In progress / Done (the database keeps Pending / In Progress / Completed); the page shows the chosen one.
  * Shows only requests for the logged-in landlord's own rooms. The landlord moves a request along
  * (Start work, Mark as done) and writes a short reply the tenant sees; the tenant gets a notice.
  */
@@ -37,23 +37,25 @@ class MaintenanceController extends Controller
         $columns = ['request_id', 'tenant_id', 'room_id', 'description', 'status', 'submitted_at', 'resolved_at', 'landlord_note'];
         $with = ['room:room_id,room_name', 'tenant:user_id,name,contact_number'];
 
-        // ?status=... picks the column shown first on phones (old filter links keep working).
+        // The Repairs drop-down in the top bar (New / In progress / Done) opens this page with ?status=...
+        // The page lists one status at a time; no or an unknown status means New (Pending).
         $filter = in_array($request->query('status'), self::FILTERS, true) ? $request->query('status') : null;
+        $shown = $filter ?? 'Pending';
         $allDone = $request->query('done') === 'all';
 
-        // New and In progress: all of them, oldest first (the longest wait on top).
-        $open = $ownRequests()->with($with)
-            ->whereIn('status', ['Pending', 'In Progress'])
-            ->orderBy('submitted_at')->orderBy('request_id')
-            ->get($columns);
-        // Done: the newest few, or all with "Show older".
-        $done = $ownRequests()->with($with)
-            ->where('status', 'Completed')
-            ->orderByDesc('resolved_at')->orderByDesc('submitted_at')->orderByDesc('request_id')
-            ->when(! $allDone, fn ($q) => $q->limit(self::DONE_SHOWN))
+        $items = $ownRequests()->with($with)
+            ->where('status', $shown)
+            ->when(
+                $shown === 'Completed',
+                // Done: the newest first, a few at a time with "Show older".
+                fn ($q) => $q->orderByDesc('resolved_at')->orderByDesc('submitted_at')->orderByDesc('request_id')
+                    ->when(! $allDone, fn ($q) => $q->limit(self::DONE_SHOWN)),
+                // New and In progress: oldest first (the longest wait on top).
+                fn ($q) => $q->orderBy('submitted_at')->orderBy('request_id')
+            )
             ->get($columns);
 
-        // How many per status (the column headings).
+        // How many per status (shown in the page heading).
         $counts = $ownRequests()
             ->selectRaw('status, COUNT(*) AS count')
             ->groupBy('status')
@@ -65,11 +67,8 @@ class MaintenanceController extends Controller
         $isErr = $msg && str_starts_with($msg, 'err:');
 
         return view('landlord.maintenance', [
-            'board' => [
-                'Pending' => $open->where('status', 'Pending')->values(),
-                'In Progress' => $open->where('status', 'In Progress')->values(),
-                'Completed' => $done,
-            ],
+            'shown' => $shown,
+            'items' => $items,
             'counts' => $counts,
             'filter' => $filter,
             'allDone' => $allDone,
@@ -111,6 +110,10 @@ class MaintenanceController extends Controller
         }
         // Another landlord's request: not allowed.
         abort_unless($req->room && (int) $req->room->owner_id === (int) $request->user()->user_id, 403);
+
+        if ($req->status === 'Cancelled') {
+            return $this->back('err:The tenant cancelled this request.', $filter);
+        }
 
         $old = $req->status;
         $new = $replyOnly ? $old : $request->input('status');

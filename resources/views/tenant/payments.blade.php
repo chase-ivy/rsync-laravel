@@ -7,8 +7,8 @@
     $first = $bookings->first();
     $today = now('Asia/Manila')->startOfDay();
     // The words on screen; the database keeps Pending / Verified.
-    $word = ['Verified' => 'Confirmed', 'Pending' => 'Waiting for confirmation'];
-    $chip = ['Verified' => 'av', 'Pending' => 'wait'];
+    $word = ['Verified' => 'Confirmed', 'Pending' => 'Waiting for confirmation', 'Rejected' => 'Not accepted'];
+    $chip = ['Verified' => 'av', 'Pending' => 'wait', 'Rejected' => 'off'];
 @endphp
 
 @section('page')
@@ -34,7 +34,7 @@
 
     <div class="split2">
         @if ($first)
-            <form class="card form-card" id="payment-form" method="POST" action="{{ route('tenant.payments.store') }}" aria-labelledby="pf-h">
+            <form class="card form-card" id="payment-form" method="POST" action="{{ route('tenant.payments.store') }}" aria-labelledby="pf-h" data-confirm="Send this payment to the RSYNC team to check?">
                 @csrf
                 <h2 id="pf-h">Record a payment</h2>
                 <p class="card-lead">Paid your rent? Record it here. The RSYNC team checks it and marks it as confirmed.</p>
@@ -46,6 +46,27 @@
                     <label for="p-date">Date paid</label>
                     <input id="p-date" type="date" name="date" required min="2020-01-01" max="{{ now()->toDateString() }}" value="{{ old('date', now()->toDateString()) }}">
                 </div>
+                <div class="field">
+                    <label for="p-method">How did you pay?</label>
+                    <select id="p-method" name="method" required aria-describedby="p-help">
+                        <option value="" disabled @selected(! old('method'))>Choose a payment method</option>
+                        @foreach (\App\Models\Payment::METHODS as $key => $m)
+                            <option value="{{ $key }}" @selected(old('method') === $key) data-help="{{ $m['help'] }}">{{ $m['label'] }}</option>
+                        @endforeach
+                    </select>
+                    <small id="p-help">Pick a method to see what to do.</small>
+                </div>
+                <div class="field">
+                    <label for="p-ref">Reference number <span class="muted">(needed for GCash and bank transfer)</span></label>
+                    <input id="p-ref" type="text" name="reference" maxlength="60" placeholder="e.g. 5012 345 678" value="{{ old('reference') }}" autocomplete="off">
+                </div>
+                <script>
+                    (function () {
+                        var s = document.getElementById('p-method'), h = document.getElementById('p-help');
+                        function show() { var o = s.options[s.selectedIndex]; h.textContent = o && o.dataset.help ? o.dataset.help : 'Pick a method to see what to do.'; }
+                        s.addEventListener('change', show); show();
+                    })();
+                </script>
                 <button type="submit" class="btn btn-dark">Send payment</button>
             </form>
         @else
@@ -65,6 +86,8 @@
                             <span>{{ $p->date?->format('M j, Y') ?? 'Date not set' }}</span>
                             <span class="amt">{{ $peso($p->amount) }}</span>
                             <span class="chip {{ $chip[$p->status] ?? 'off' }}">{{ $word[$p->status] ?? $p->status }}</span>
+                            @if ($p->method)<small class="muted">{{ \App\Models\Payment::METHODS[$p->method]['label'] ?? '' }}@if ($p->reference) · Ref. {{ $p->reference }}@endif</small>@endif
+                            @if ($p->status === 'Rejected' && $p->note)<small class="muted">Reason: {{ $p->note }}</small>@endif
                         </li>
                     @endforeach
                 </ul>

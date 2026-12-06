@@ -97,7 +97,10 @@ class PublicNavTest extends TestCase
             $this->assertStringContainsString('href="' . route('landlord.dashboard') . '"', $this->tab($html, 'My rooms'));
             $this->assertStringContainsString('href="' . route('landlord.applicants') . '"', $this->tab($html, 'Applicants'));
             $this->assertStringContainsString('href="' . route('landlord.tenants') . '"', $this->tab($html, 'Tenants'));
-            $this->assertStringContainsString('href="' . route('landlord.maintenance') . '"', $this->tab($html, 'Repairs'));
+            // Repairs is a drop-down with three lists (not a plain link).
+            $this->assertNull($this->tab($html, 'Repairs'));
+            $this->assertMatchesRegularExpression('~<button type="button" class="pn-tl" data-pn-toggle aria-expanded="false" aria-controls="pn-drop-l_rep">.*?Repairs~s', $html);
+            $this->assertMatchesRegularExpression('~<div class="pn-pop pn-drop-pop" id="pn-drop-l_rep" hidden>\s*<a href="' . preg_quote(route('landlord.maintenance', ['status' => 'Pending']), '~') . '"[^>]*>.*?New</a>\s*<a href="' . preg_quote(route('landlord.maintenance', ['status' => 'In Progress']), '~') . '"[^>]*>.*?In progress</a>\s*<a href="' . preg_quote(route('landlord.maintenance', ['status' => 'Completed']), '~') . '"[^>]*>.*?Done</a>~s', $html);
             $this->assertStringContainsString('Rental contract', $html);
             $this->assertStringNotContainsString('#payments', $html);
             $this->assertStringNotContainsString('>Log in</a>', $html);

@@ -115,6 +115,25 @@ function checkFields(inputs) {
     return !first;
 }
 
+// ── "About this room": a live character count and a starter text to fill in ──
+const STARTER = ['The room: (size, bed, window, furniture)', 'Who it suits: (students, workers, couples)', 'House rules: (curfew, visitors, pets, quiet hours)', 'What is nearby: (school, jeepney route, market)'].join('\n');
+$$('[data-desc-box]').forEach(box => {
+    const area = $('textarea', box);
+    const count = $('[data-desc-count]', box);
+    const min = Number(area.dataset.min || 0);
+    const update = () => {
+        const n = area.value.trim().length;
+        count.textContent = n >= min ? `${n} characters. Good: tenants will know what to expect.` : `${n} of ${min} characters. Tell tenants a little more.`;
+    };
+    area.addEventListener('input', update);
+    $('[data-desc-starter]', box)?.addEventListener('click', () => {
+        area.value = area.value.trim() === '' ? STARTER : area.value.replace(/\s+$/, '') + '\n\n' + STARTER;
+        update();
+        area.focus();
+    });
+    update();
+});
+
 // ── Photo slots (Add room: 8; Edit room: what is left of 8) ──
 function makeSlot(gridId, i, isCover, number) {
     const id = gridId + '_s' + i;
@@ -170,7 +189,7 @@ function buildSlots(grid, count, firstIsCover, startNumber) {
 const addDlg = $('#addDialog');
 const addForm = $('#addForm');
 const addPicker = createPicker($('[data-picker]', addForm));
-const STEP_NAMES = { 1: 'Details', 2: 'Photos', 3: 'Extras' };
+const STEP_NAMES = { 1: 'Details', 2: 'Photos', 3: 'About the room' };
 let step = 1;
 
 buildSlots($('#add_grid'), 8, true, 1);
@@ -188,7 +207,7 @@ function showStep(n, focus = true) {
     $('[data-back]', addForm).textContent = n === 1 ? 'Cancel' : 'Back';
     const next = $('[data-next]', addForm);
     next.hidden = n === 3;
-    next.textContent = n === 1 ? 'Next: Photos' : 'Next: Extras';
+    next.textContent = n === 1 ? 'Next: Photos' : 'Next: About the room';
     $('[data-save]', addForm).hidden = n !== 3;
     $('.dlg-b', addForm).scrollTop = 0;
 
@@ -217,7 +236,8 @@ function checkStep(n) {
         $('#add_grid input[type=file]').focus();
         return false;
     }
-    return true;
+    // Step 3: the description is required (at least a few sentences); everything else there is optional.
+    return checkFields([$('#add_desc')]);
 }
 
 window.openAdd = function (n = 1) {
@@ -239,7 +259,7 @@ addForm.addEventListener('keydown', e => {
 });
 
 addForm.addEventListener('submit', e => {
-    for (const n of [1, 2]) {
+    for (const n of [1, 2, 3]) {
         if (!checkStep(n)) {
             e.preventDefault();
             showStep(n, false);
@@ -274,6 +294,8 @@ function fillEdit(r) {
     $('#edit_address_note').hidden = r.hadAddress;
 
     $$('input[name="amenities[]"]', editForm).forEach(box => { box.checked = r.amenities.includes(box.value); });
+    $$('input[name="utilities[]"]', editForm).forEach(box => { box.checked = r.utilities.includes(box.value); });
+    $('#edit_desc').dispatchEvent(new Event('input', { bubbles: true }));   // refresh the character count
     $$('.f-err', editForm).forEach(el => showError(el, ''));
     $$('[aria-invalid]', editForm).forEach(el => el.removeAttribute('aria-invalid'));
     showError($('#edit_form_err'), '');
@@ -288,12 +310,12 @@ window.openEdit = function (btn, { focusAddress = false, old = null } = {}) {
     const d = btn.dataset;
     const r = {
         id: d.id, name: d.name, price: d.price, desc: d.desc, max: d.max, priceType: d.priceType,
-        address: d.address, hadAddress: (d.address || '') !== '', amenities: parseList(d.amenities), lat: d.lat, lng: d.lng,
+        address: d.address, hadAddress: (d.address || '') !== '', amenities: parseList(d.amenities), utilities: parseList(d.utilities), lat: d.lat, lng: d.lng,
     };
     if (old) {
         Object.assign(r, {
             name: old.room_name ?? r.name, price: old.price ?? r.price, desc: old.description ?? '', max: old.max_occupants ?? r.max,
-            priceType: old.price_type || r.priceType, address: old.address ?? '', amenities: old.amenities || [],
+            priceType: old.price_type || r.priceType, address: old.address ?? '', amenities: old.amenities || [], utilities: old.utilities || [],
             lat: old.latitude ?? '', lng: old.longitude ?? '',
         });
     }

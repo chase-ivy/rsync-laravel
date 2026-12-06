@@ -39,6 +39,8 @@ class TenantDashboardController extends Controller
             'bookings' => $bookings,
             'applications' => $applications,
             'archivedApps' => $archivedApps,
+            'payments' => $payments,
+            'nextDue' => ($first = $bookings->first()) ? TenantAttention::nextDue($first, $today) : null,
             'attention' => TenantAttention::items($bookings, $payments, $maintenance, $applications, $archivedApps, $today),
             // Unread messages from the landlord per contract ("1 new" on Message landlord).
             'unreadTenancy' => MessageThread::unreadCounts($user, $bookings->pluck('tenant_id'), asLandlord: false, kind: MessageThread::TENANCY),

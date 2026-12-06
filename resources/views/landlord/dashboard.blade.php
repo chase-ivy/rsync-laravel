@@ -61,7 +61,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
     $errStep = match (true) {
         $errField === null => 1,
         str_starts_with($errField, 'images') => 2,
-        in_array(strtok($errField, '.'), ['amenities', 'latitude', 'longitude', 'description'], true) => 3,
+        in_array(strtok($errField, '.'), ['amenities', 'utilities', 'latitude', 'longitude', 'description'], true) => 3,
         default => 1,
     };
     $fieldErr = fn (string $field) => $errField !== null && ($errField === $field || str_starts_with($errField, $field . '.')) ? $errMessage : null;
@@ -75,7 +75,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
     <div class="page-head">
         <div>
             <h1>My rooms</h1>
-            <p class="summary"><strong>{{ $plural($rooms->count(), 'room', 'rooms') }}</strong> · {{ $plural($freeSpaces, 'free space', 'free spaces') }} · {{ $plural($waitingTotal, 'applicant', 'applicants') }} waiting @if ($unreadTotal) · <a class="summary-link" href="{{ route('landlord.applicants') }}">{{ $plural($unreadTotal, 'new message', 'new messages') }}</a>@endif</p>
+            <p class="summary"><strong>{{ $plural($rooms->count(), 'room', 'rooms') }}</strong> · {{ $plural($freeSpaces, 'free space', 'free spaces') }} · {{ $plural($waitingTotal, 'applicant', 'applicants') }} waiting @if ($unreadTotal) · <a class="summary-link" href="{{ route('landlord.applicants') }}">{{ $plural($unreadTotal, 'new message', 'new messages') }}</a>@endif · <a class="rating-link" href="{{ route('landlord.reviews') }}">{{ $ratings['avg'] === null ? 'No ratings yet' : '★ ' . number_format($ratings['avg'], 1) . ' (' . $ratings['count'] . ')' }}</a></p>
         </div>
         <button type="button" class="btn btn-amber" data-open-add><i class="bx bx-plus" aria-hidden="true"></i>Add room</button>
     </div>
@@ -86,6 +86,14 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
             <p>{{ $flash }}</p>
             <button type="button" class="flash-x" data-flash-close aria-label="Dismiss message"><i class="bx bx-x" aria-hidden="true"></i></button>
         </div>
+    @endif
+
+    @if ($rooms->isNotEmpty())
+        <section class="pay-sum" aria-label="Rent payments summary" style="display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px">
+            <div class="flash" style="flex:1 1 180px;margin:0"><p><strong>₱{{ number_format((float) $paySum->month) }}</strong><br><small>Rent confirmed this month</small></p></div>
+            <div class="flash" style="flex:1 1 180px;margin:0"><p><strong>₱{{ number_format((float) $paySum->confirmed) }}</strong><br><small>Rent confirmed in total</small></p></div>
+            <div class="flash" style="flex:1 1 180px;margin:0"><p><strong>{{ (int) $paySum->waiting }}</strong><br><small>{{ (int) $paySum->waiting === 1 ? 'payment' : 'payments' }} waiting for the RSYNC team</small></p></div>
+        </section>
     @endif
 
     @if ($rooms->isEmpty())
@@ -105,7 +113,8 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
             $full = $cur >= $max;
             // Status word: the database keeps Available / Occupied (Occupied = someone lives here). The card says
             // whether a space is still free, the same rule the public room list uses.
-            $statusWord = $full ? 'Full' : 'Available';
+            $maint = $row->status === \App\Models\Room::STATUS_MAINTENANCE;
+            $statusWord = $maint ? 'Under maintenance' : ($full ? 'Full' : 'Available');
             $rTen = $tenantMap[$row->room_id] ?? collect();
             $cover = $row->images->sortBy('sort_order')->first();
             $waiting = (int) $row->waiting_count;
@@ -127,7 +136,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
                         <p class="warn"><i class="bx bx-error-circle" aria-hidden="true"></i><span>No address yet. <button type="button" class="link-btn" data-add-address="{{ $rid }}">Add address<span class="sr"> for {{ $row->room_name }}</span></button></span></p>
                     @endif
                 </div>
-                <span class="dot {{ $full ? 'oc' : 'av' }}">{{ $statusWord }}</span>
+                <span class="dot {{ $maint || $full ? 'oc' : 'av' }}">{{ $statusWord }}</span>
             </div>
 
             <dl class="rb-grid">
@@ -168,7 +177,9 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
             @endif
 
             <div class="rb-foot">
-                @if ($full)
+                @if ($maint)
+                    <button type="button" class="btn btn-dark" disabled>Under maintenance</button>
+                @elseif ($full)
                     <button type="button" class="btn btn-dark" disabled>Room is full</button>
                 @else
                     <button type="button" class="btn btn-dark" data-assign="{{ $rid }}" data-room-name="{{ $row->room_name }}"><i class="bx bx-user-plus" aria-hidden="true"></i>Add tenant</button>
@@ -178,8 +189,16 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
                         data-id="{{ $rid }}" data-name="{{ $row->room_name }}" data-price="{{ $row->price }}" data-price-type="{{ $row->price_type ?: 'per_person' }}"
                         data-desc="{{ $row->description }}" data-max="{{ $max }}"
                         data-lat="{{ $row->latitude }}" data-lng="{{ $row->longitude }}"
-                        data-address="{{ $row->address }}" data-amenities="{{ json_encode(array_values((array) ($row->amenities ?? []))) }}"><i class="bx bx-pencil" aria-hidden="true"></i>Edit room</button>
+                        data-address="{{ $row->address }}" data-amenities="{{ json_encode(array_values((array) ($row->amenities ?? []))) }}" data-utilities="{{ json_encode(array_values((array) ($row->utilities ?? []))) }}"><i class="bx bx-pencil" aria-hidden="true"></i>Edit room</button>
                 <button type="button" class="btn btn-line" data-applicants="{{ $rid }}" data-room-name="{{ $row->room_name }}"><i class="bx bx-user-check" aria-hidden="true"></i>Applicants @if ($unreadHere)<span class="chat-badge" data-room-badge="{{ $rid }}" data-count="{{ $unreadHere }}">{{ $unreadHere }} new<span class="chat-sr"> {{ $unreadHere === 1 ? 'message' : 'messages' }}</span></span>@endif</button>
+                @if ($maint || $cur === 0)
+                <form method="POST" action="{{ route('landlord.rooms.status') }}" data-confirm="{{ $maint ? 'Make ' . $row->room_name . ' available again?' : 'Put ' . $row->room_name . ' under maintenance? It will be hidden from the room list.' }}">
+                    @csrf
+                    <input type="hidden" name="room_id" value="{{ $rid }}">
+                    <input type="hidden" name="status" value="{{ $maint ? 'Available' : 'Under Maintenance' }}">
+                    <button type="submit" class="btn btn-line"><i class="bx bx-wrench" aria-hidden="true"></i>{{ $maint ? 'Make available' : 'Under maintenance' }}</button>
+                </form>
+                @endif
                 <button type="button" class="btn-quiet push" data-delete-room="{{ $rid }}" data-room-name="{{ $row->room_name }}" data-tenants="{{ $cur }}" data-photos="{{ $row->images->count() }}"><i class="bx bx-trash" aria-hidden="true"></i>Delete room</button>
             </div>
         </article>
@@ -201,7 +220,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
             <ol class="steps" data-steps>
                 <li data-step-label="1">1. Details</li>
                 <li data-step-label="2">2. Photos</li>
-                <li data-step-label="3">3. Extras</li>
+                <li data-step-label="3">3. About the room</li>
             </ol>
             <p class="sr" aria-live="polite" data-step-status></p>
         </div>
@@ -258,15 +277,13 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
                 <p class="hint">Tip: a bright photo of the bed and window works best. Big photos are made smaller before they are sent.</p>
             </section>
 
-            <section data-step="3" aria-label="Step 3 of 3: Extras" hidden>
-                <p class="lead">Everything here is optional. You can add it later with Edit room.</p>
+            <section data-step="3" aria-label="Step 3 of 3: About the room" hidden>
+                <p class="lead">Describe the room first: tenants read this before anything else. Utilities, amenities and the map pin help too, and you can change them later with Edit room.</p>
                 @if ($addOld && $errStep === 3 && $errMessage)<p class="form-err" role="alert">{{ $errMessage }}</p>@endif
+                @include('partials.room-description', ['prefix' => 'add', 'required' => true, 'value' => $addOld ? old('description') : ''])
+                @include('partials.utility-checkboxes', ['prefix' => 'add', 'checked' => $addOld ? (array) old('utilities', []) : []])
                 @include('partials.amenity-checkboxes', ['prefix' => 'add', 'checked' => $addOld ? (array) old('amenities', []) : []])
                 @include('partials.location-picker', ['prefix' => 'add'])
-                <div class="field">
-                    <label for="add_desc">Description <span class="opt">(optional)</span></label>
-                    <textarea class="input" id="add_desc" name="description" maxlength="5000" placeholder="e.g. Quiet room near SLU, with a window facing the garden.">{{ $addOld ? old('description') : '' }}</textarea>
-                </div>
             </section>
         </div>
 
@@ -283,7 +300,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
 
 {{-- ══ EDIT ROOM: the same parts on one page (no steps: changing the rent is Edit room, Save) ══ --}}
 <dialog class="dlg sheet" id="editDialog" aria-labelledby="edit-title"
-        @if ($roomForm === 'edit') data-reopen="{{ old('room_id') }}" data-old="{{ json_encode(['room_name' => old('room_name'), 'address' => old('address'), 'price' => old('price'), 'max_occupants' => old('max_occupants'), 'price_type' => old('price_type'), 'description' => old('description'), 'amenities' => array_values((array) old('amenities', [])), 'latitude' => old('latitude'), 'longitude' => old('longitude')]) }}" data-err-field="{{ $errField }}" data-err="{{ $errMessage }}" @endif>
+        @if ($roomForm === 'edit') data-reopen="{{ old('room_id') }}" data-old="{{ json_encode(['room_name' => old('room_name'), 'address' => old('address'), 'price' => old('price'), 'max_occupants' => old('max_occupants'), 'price_type' => old('price_type'), 'description' => old('description'), 'amenities' => array_values((array) old('amenities', [])), 'utilities' => array_values((array) old('utilities', [])), 'latitude' => old('latitude'), 'longitude' => old('longitude')]) }}" data-err-field="{{ $errField }}" data-err="{{ $errMessage }}" @endif>
     <form method="POST" action="{{ route('landlord.rooms.update') }}" enctype="multipart/form-data" id="editForm" novalidate>
         @csrf
         <input type="hidden" name="update_room" value="1">
@@ -339,13 +356,13 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
             <div class="photos" id="edit_grid" role="group" aria-labelledby="edit_photos_label"></div>
             <p class="f-err" id="edit_images_err" hidden></p>
 
+            <h3 class="sec">About the room</h3>
+            @include('partials.room-description', ['prefix' => 'edit', 'required' => false, 'value' => ''])
+            @include('partials.utility-checkboxes', ['prefix' => 'edit'])
+
             <h3 class="sec">Extras</h3>
             @include('partials.amenity-checkboxes', ['prefix' => 'edit'])
             @include('partials.location-picker', ['prefix' => 'edit'])
-            <div class="field">
-                <label for="edit_desc">Description <span class="opt">(optional)</span></label>
-                <textarea class="input" name="description" id="edit_desc" maxlength="5000"></textarea>
-            </div>
         </div>
 
         <div class="dlg-f">

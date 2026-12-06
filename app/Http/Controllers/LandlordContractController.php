@@ -120,6 +120,9 @@ class LandlordContractController extends Controller
             'end_date.date_format' => 'Please enter a valid end date.',
             'end_date.after' => 'The end date must be after the start date (' . Carbon::parse($start)->format('M j, Y') . ').',
         ]);
+        if ($problem = Tenancy::endDateProblem($start, $extra['end_date'])) {
+            return back()->withInput()->withErrors(['end_date' => $problem]);
+        }
         $data = $this->validateTerms($request);
         $new = $data + [
             'monthly_rent' => round((float) $extra['monthly_rent'], 2),
