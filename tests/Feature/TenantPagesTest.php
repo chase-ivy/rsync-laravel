@@ -101,7 +101,7 @@ class TenantPagesTest extends TestCase
             ->assertSee('₱5,600')
             ->assertSee('Dec 1, 2026 to Jan 1, 2027')->assertSee('30 days left')
             ->assertSee('You accepted the contract on Nov 29, 2026')
-            ->assertSee('Message landlord')
+            ->assertSee('Message Nora')->assertDontSee('Message landlord')
             ->assertSee('href="' . route('contracts.show', $t->tenant_id) . '"', false)
             ->assertSee('href="' . route('tenant.repairs') . '#repair-form"', false);
     }
@@ -122,9 +122,9 @@ class TenantPagesTest extends TestCase
 
         $list = $this->attention($me);
         $this->assertStringContainsString('Rent is due today', $list);
-        $this->assertStringContainsString('₱5,600 for December. Paid already? Record it so the RSYNC team can confirm it.', $list);
+        $this->assertStringContainsString('₱5,600 for December. Paid already? Record it so Nora can confirm it.', $list);
         $this->assertStringContainsString('href="' . route('tenant.payments') . '">Record payment</a>', $list);
-        $this->assertStringNotContainsString('landlord can confirm', $list);   // payments are confirmed by the RSYNC admin
+        $this->assertStringNotContainsString('RSYNC', $list);   // the landlord confirms payments, never the RSYNC team
 
         Payment::create(['user_id' => $me->user_id, 'amount' => 5600, 'date' => '2026-12-01', 'status' => 'Pending']);
         $this->assertStringNotContainsString('Rent is', $this->attention($me));
@@ -172,7 +172,7 @@ class TenantPagesTest extends TestCase
 
         $new->forceFill(['landlord_note' => 'I will <check> it'])->save();
         $list = $this->attention($me);
-        $this->assertStringContainsString('Your landlord replied about a repair', $list);
+        $this->assertStringContainsString('Nora replied about a repair', $list);
         $this->assertStringContainsString('Nora replied: “I will &lt;check&gt; it”', $list);
         $this->assertStringContainsString('href="' . route('tenant.repairs') . '#repair-' . $new->request_id . '">See repair</a>', $list);
 
@@ -237,13 +237,15 @@ class TenantPagesTest extends TestCase
         $me = $this->user('k@gmail.com');
         $html = $this->actingAs($me)->get('/tenant/dashboard')->getContent();
 
-        // The hash never reaches the server: a small script in <head> sends #payments, #maintenance and
-        // #applications on to their pages (keeping ?chat=).
+        // The hash never reaches the server: resources/js/tenant-dashboard.js sends #payments, #maintenance and
+        // #applications on to their pages (keeping ?chat=). Phase B: no inline script any more (CSP).
         preg_match('~<head>.*</head>~s', $html, $head);
-        foreach (['payments' => 'tenant.payments', 'maintenance' => 'tenant.repairs', 'applications' => 'tenant.applications'] as $hash => $route) {
-            $this->assertStringContainsString($hash . ':' . json_encode(route($route)), $head[0]);
+        $this->assertStringNotContainsString('<script>', $head[0]);
+        $js = file_get_contents(resource_path('js/tenant-dashboard.js'));
+        foreach (['payments', 'maintenance', 'applications'] as $hash) {
+            $this->assertStringContainsString($hash . ':', $js);
         }
-        $this->assertStringContainsString('location.replace(m[h]+location.search)', $head[0]);
+        $this->assertStringContainsString('location.replace(', $js);
     }
 
     public function test_contract_notice_opens_the_contract(): void

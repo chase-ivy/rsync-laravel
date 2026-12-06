@@ -29,30 +29,31 @@ class AdminPagingTest extends TestCase
     {
         $admin = $this->user('admin@gmail.com', 'admin');
         $tenant = $this->user('t@gmail.com', 'tenant');
-        $room = Room::create(['room_name' => 'R', 'price' => 3000, 'max_occupants' => 2]);
-        for ($i = 0; $i < 30; $i++) {   // 25 per page → 2 pages
-            MaintenanceRequest::create(['tenant_id' => $tenant->user_id, 'room_id' => $room->room_id, 'description' => "Fix $i", 'status' => 'Pending']);
+        for ($i = 0; $i < 25; $i++) {   // 20 per page: 2 pages
+            \App\Models\Review::create(['user_id' => $tenant->user_id, 'type' => 'site', 'target_key' => "site:x$i", 'rating' => 4, 'comment' => "Nice $i"]);
         }
 
-        $this->actingAs($admin)->get('/admin/maintenance?page=99')->assertRedirect(url('/admin/maintenance?page=2'));
-        $this->actingAs($admin)->get('/admin/maintenance?page=2')->assertOk()->assertSee('Fix 0');
-        $this->actingAs($admin)->get('/admin/finance?page=5')->assertRedirect(url('/admin/finance?page=1#transactions'));
+        $this->actingAs($admin)->get('/admin/feedback?page=99')->assertRedirect(url('/admin/feedback?page=2'));
+        $this->actingAs($admin)->get('/admin/feedback?page=2')->assertOk()->assertSee('Nice 0');
+        $this->actingAs($admin)->get('/admin/activity?page=7')->assertRedirect(url('/admin/activity?page=1'));
     }
 
-    public function test_after_an_action_the_admin_stays_on_the_same_page(): void
+    public function test_after_an_action_the_admin_stays_on_the_same_page_or_the_home(): void
     {
         $admin = $this->user('admin@gmail.com', 'admin');
         $tenant = $this->user('t@gmail.com', 'tenant');
-        $room = Room::create(['room_name' => 'R', 'price' => 3000, 'max_occupants' => 2]);
-        $req = MaintenanceRequest::create(['tenant_id' => $tenant->user_id, 'room_id' => $room->room_id, 'description' => 'Fix', 'status' => 'Pending']);
+        $review = \App\Models\Review::create(['user_id' => $tenant->user_id, 'type' => 'site', 'target_key' => 'site:y', 'rating' => 1, 'comment' => 'Spam']);
 
-        $from = url('/admin/maintenance?page=2');
-        $this->actingAs($admin)->from($from)->post('/admin/maintenance/status', ['request_id' => $req->request_id, 'status' => 'In Progress'])
-            ->assertRedirect($from);
+        $from = url('/admin/feedback?page=2');
+        $this->actingAs($admin)->from($from)->post(route('admin.feedback.hide', $review->id), ['hidden' => 1])->assertRedirect($from);
 
-        // Coming from somewhere else still goes to the plain list.
-        $this->actingAs($admin)->from(url('/rooms'))->post('/admin/maintenance/status', ['request_id' => $req->request_id, 'status' => 'Completed'])
-            ->assertRedirect(route('admin.maintenance'));
+        // The same buttons on the to-do home bring the admin back to the home page.
+        $owner = $this->user('o@gmail.com', 'landlord');
+        $owner->forceFill(['verified' => false, 'business_permit' => 'p.pdf'])->save();
+        $this->actingAs($admin)->from(route('admin.dashboard'))->post(route('admin.users.approve', $owner->user_id))->assertRedirect(route('admin.dashboard'));
+
+        // Coming from somewhere else goes to the full list.
+        $this->actingAs($admin)->from(url('/rooms'))->post(route('admin.feedback.hide', $review->id), ['hidden' => 0])->assertRedirect(route('admin.feedback'));
     }
 
     public function test_room_list_cache_is_cleared_when_a_tenant_is_removed(): void

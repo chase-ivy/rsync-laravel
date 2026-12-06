@@ -36,6 +36,15 @@ document.addEventListener('keydown', e => {
 });
 
 window.applyForRoom = submitApplication;
+
+// No inline onclick (Phase B CSP): the gallery, the photo window and Apply get their listeners here.
+document.getElementById('mainImgEl')?.addEventListener('click', () => window.openLightbox(lbIndex));
+document.querySelectorAll('.gallery-thumbs img[data-thumb]').forEach(t => t.addEventListener('click', () => window.switchImg(t, t.src, Number(t.dataset.thumb))));
+document.querySelectorAll('#lightbox [data-lb]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    if (b.dataset.lb === 'close') window.closeLightbox(); else window.lbNav(Number(b.dataset.lb));
+}));
+document.querySelectorAll('[data-apply-room]').forEach(b => b.addEventListener('click', () => submitApplication(Number(b.dataset.applyRoom), b.dataset.name, undefined, b.dataset.max)));
 // ---- Map with this room's pin (only on rooms that have one) ----
 const roomMapEl = document.getElementById('room-map');
 if (roomMapEl) initRoomMap(roomMapEl, Number(roomMapEl.dataset.lat), Number(roomMapEl.dataset.lng), roomMapEl.dataset.name);

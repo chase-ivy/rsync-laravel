@@ -85,7 +85,12 @@ class LandlordPrivacyTest extends TestCase
 
         $ok = $this->user('ana@gmail.com', 'tenant');
         RoomApplication::create(['user_id' => $ok->user_id, 'room_id' => $room->room_id, 'status' => 'Verified', 'applied_at' => now()]);
+        RoomApplication::create(['user_id' => $ok->user_id, 'room_id' => $otherRoom->room_id, 'status' => 'Verified', 'applied_at' => now()]);   // from Zhoul09's branch
         $this->assign($me, $room, $ok)->assertExactJson(['status' => 'success']);
+        // Phase B: the same person may rent a second room, but never the same room twice at once.
+        $this->assign($me, $otherRoom, $ok)->assertExactJson(['status' => 'success']);
+        $this->assign($me, $room, $ok)->assertExactJson(['status' => 'error', 'message' => $ok->name . ' already rents this room.']);
+        $this->assertSame(2, Tenancy::where('user_id', $ok->user_id)->where('status', 'Active')->count());
     }
 
     /**

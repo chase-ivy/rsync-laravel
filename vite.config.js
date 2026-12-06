@@ -23,8 +23,6 @@ export default defineConfig({
                 'resources/js/landlord-dashboard.js',
                 'resources/css/maintenance.css',  // RSYNC maintenance page
                 'resources/css/admin.css',        // RSYNC admin pages
-                'resources/js/admin-dashboard.js',
-                'resources/js/admin-tenants.js',
                 'resources/css/account.css',   // RSYNC Account page (tabs)
                 'resources/js/account.js',     // RSYNC Account page: tabs + file buttons
                 'resources/css/contract.css',  // RSYNC printable rental agreement
@@ -34,7 +32,17 @@ export default defineConfig({
                 'resources/css/chat.css',      // RSYNC messages window (landlord pages + tenant dashboard)
                 'resources/css/landlord-tenants.css', // RSYNC landlord Tenants page (grouped by room)
                 'resources/js/landlord-tenants.js',
-                'resources/js/landlord-repairs.js',   // RSYNC landlord Repairs board
+                'resources/js/landlord-repairs.js',   // RSYNC landlord Repairs page (one status at a time)
+                'resources/css/bills.css',            // RSYNC landlord Bills page
+                'resources/js/landlord-bills.js',
+                'resources/css/reviews.css',   // RSYNC ratings and feedback (room page, /feedback, landlord Ratings)
+                'resources/css/feedback.css',  // RSYNC /feedback page
+                'resources/css/subscription.css',   // RSYNC landlord Subscription page
+                'resources/css/finance.css',   // RSYNC landlord Money page (payments, transactions)
+                'resources/css/landlord-contracts.css',   // RSYNC landlord All contracts page
+                'resources/js/page.js',        // RSYNC every page: broken pictures, Print, confirm, font swap (no inline handlers)
+                'resources/js/contract-format.js',   // RSYNC landlord contract format: legal hints while typing
+                'resources/js/checklist.js',   // RSYNC move-in checklist: photo picks
                 
             ],
             refresh: true,

@@ -45,7 +45,7 @@ class TenantDashboardTest extends TestCase
             ->assertSee("You're all set.", false)
             ->assertDontSee('No notifications yet.')   // the Notifications card is gone: notices are under the bell
             ->assertSee('href="' . route('rooms.index') . '"', false)
-            ->assertSee('href="' . route('logout') . '"', false);
+            ->assertSee('<form method="POST" action="' . route('logout') . '"', false);
         $this->get('/tenant/applications')->assertSee('No applications yet');
     }
 
@@ -151,9 +151,9 @@ class TenantDashboardTest extends TestCase
         $this->actingAs($me)->get('/tenant/payments')
             ->assertSee('next due <strong>Tue, Dec 1</strong>', false)
             ->assertSee('Paid and confirmed: <b>₱9,000</b>', false)
-            ->assertSee('Waiting for confirmation: <b>₱1,000</b>', false)
-            // The words on screen: Confirmed / Waiting for confirmation (the database keeps Verified / Pending).
+            ->assertSee('Waiting: <b>₱1,000</b>', false)
+            // The words on screen: Confirmed / Waiting for <landlord> (the database keeps Verified / Pending).
             ->assertSee('<span class="chip av">Confirmed</span>', false)
-            ->assertSee('<span class="chip wait">Waiting for confirmation</span>', false);
+            ->assertSee('<span class="chip wait">Waiting for Fixture</span>', false);
     }
 }

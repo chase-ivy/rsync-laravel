@@ -62,7 +62,7 @@ class ContractAcceptanceTest extends TestCase
             ->assertSee('Accept contract')
             ->assertSee(route('contracts.accept', $c->tenant_id));
 
-        $this->post(route('contracts.accept', $c->tenant_id), ['agree' => '1'])
+        $this->post(route('contracts.accept', $c->tenant_id), ['agree' => '1', 'rules' => '1', 'privacy' => '1'])
             ->assertRedirect(route('contracts.show', $c->tenant_id))
             ->assertSessionHas('msg', 'Thank you. You accepted this contract.');
 
@@ -93,11 +93,11 @@ class ContractAcceptanceTest extends TestCase
         $other = $this->user('o@gmail.com', 'tenant');
         $admin = $this->user('a@gmail.com', 'admin');
 
-        $this->actingAs($other)->post(route('contracts.accept', $c->tenant_id), ['agree' => '1'])->assertForbidden();
-        $this->actingAs($landlord)->post(route('contracts.accept', $c->tenant_id), ['agree' => '1'])->assertRedirect(route('login'));
-        $this->actingAs($admin)->post(route('contracts.accept', $c->tenant_id), ['agree' => '1'])->assertRedirect(route('login'));
+        $this->actingAs($other)->post(route('contracts.accept', $c->tenant_id), ['agree' => '1', 'rules' => '1', 'privacy' => '1'])->assertForbidden();
+        $this->actingAs($landlord)->post(route('contracts.accept', $c->tenant_id), ['agree' => '1', 'rules' => '1', 'privacy' => '1'])->assertRedirect(route('login'));
+        $this->actingAs($admin)->post(route('contracts.accept', $c->tenant_id), ['agree' => '1', 'rules' => '1', 'privacy' => '1'])->assertRedirect(route('login'));
         auth()->logout();
-        $this->post(route('contracts.accept', $c->tenant_id), ['agree' => '1'])->assertRedirect(route('login'));
+        $this->post(route('contracts.accept', $c->tenant_id), ['agree' => '1', 'rules' => '1', 'privacy' => '1'])->assertRedirect(route('login'));
 
         $this->assertNull($c->fresh()->accepted_at);
     }
@@ -107,7 +107,7 @@ class ContractAcceptanceTest extends TestCase
         [$c, , $tenant] = $this->contract();
         $tenant->forceFill(['email_verified_at' => null])->save();
 
-        $this->actingAs($tenant)->post(route('contracts.accept', $c->tenant_id), ['agree' => '1'])->assertRedirect(route('verification.notice'));
+        $this->actingAs($tenant)->post(route('contracts.accept', $c->tenant_id), ['agree' => '1', 'rules' => '1', 'privacy' => '1'])->assertRedirect(route('verification.notice'));
         $this->assertNull($c->fresh()->accepted_at);
     }
 
@@ -116,7 +116,7 @@ class ContractAcceptanceTest extends TestCase
         [$c, , $tenant] = $this->contract('Left');
 
         $this->actingAs($tenant)->get(route('contracts.show', $c->tenant_id))->assertOk()->assertDontSee('Accept contract');
-        $this->post(route('contracts.accept', $c->tenant_id), ['agree' => '1'])
+        $this->post(route('contracts.accept', $c->tenant_id), ['agree' => '1', 'rules' => '1', 'privacy' => '1'])
             ->assertSessionHas('msg', 'err:Only current (Active) contracts can be accepted.');
         $this->assertNull($c->fresh()->accepted_at);
     }
@@ -126,21 +126,22 @@ class ContractAcceptanceTest extends TestCase
         [$c, , $tenant] = $this->contract();
         $c->update(['accepted_at' => '2026-11-01 08:00:00', 'accepted_ip' => '10.0.0.1']);
 
-        $this->actingAs($tenant)->post(route('contracts.accept', $c->tenant_id), ['agree' => '1'])->assertSessionHas('msg', 'You already accepted this contract.');
+        $this->actingAs($tenant)->post(route('contracts.accept', $c->tenant_id), ['agree' => '1', 'rules' => '1', 'privacy' => '1'])->assertSessionHas('msg', 'You already accepted this contract.');
         $this->assertSame('10.0.0.1', $c->fresh()->accepted_ip);
     }
 
-    public function test_landlord_and_admin_see_the_status_but_no_button(): void
+    public function test_landlord_sees_the_status_but_no_button_and_admins_cannot_open_it(): void
     {
         [$c, $landlord] = $this->contract();
         $admin = $this->user('a@gmail.com', 'admin');
 
         $this->actingAs($landlord)->get(route('contracts.show', $c->tenant_id))->assertSee('Waiting for the tenant to accept')->assertDontSee('Accept contract');
-        $this->actingAs($admin)->get(route('contracts.show', $c->tenant_id))->assertSee('Waiting for the tenant to accept')->assertDontSee('Accept contract');
+        // Phase A: the contract is between the landlord and the tenant only.
+        $this->actingAs($admin)->get(route('contracts.show', $c->tenant_id))->assertForbidden();
 
         $c->update(['accepted_at' => '2026-11-01 08:00:00']);
         $this->actingAs($landlord)->get(route('contracts.show', $c->tenant_id))->assertSee('Accepted by <strong>T</strong> on <strong>November 1, 2026 at 8:00 AM</strong>', false);
-        $this->actingAs($admin)->get(route('contracts.show', $c->tenant_id))->assertSee('November 1, 2026 at 8:00 AM');
+        $this->actingAs($admin)->get(route('contracts.show', $c->tenant_id))->assertForbidden();
     }
 
     public function test_preview_has_no_acceptance_box(): void
@@ -193,7 +194,7 @@ class ContractAcceptanceTest extends TestCase
         Notification::assertNothingSent();
     }
 
-    public function test_my_tenants_and_admin_pages_show_badges(): void
+    public function test_my_tenants_page_shows_badges_and_the_admin_tenants_page_is_gone(): void
     {
         [$c, $landlord, $tenant] = $this->contract();
         $other = $this->user('o@gmail.com', 'tenant');
@@ -202,11 +203,9 @@ class ContractAcceptanceTest extends TestCase
 
         $page = $this->actingAs($landlord)->get('/landlord/tenants')->assertOk()->getContent();
         $this->assertSame(1, substr_count($page, '>Accepted</span>'));
-        $this->assertSame(1, substr_count($page, '>Not accepted yet</span>'));
+        $this->assertSame(1, substr_count($page, 'title="Waiting for the tenant to accept">Waiting for '));
 
-        $page = $this->actingAs($admin)->get('/admin/tenants')->assertOk()->assertSee('<th>Accepted</th>', false)->getContent();
-        $this->assertSame(1, substr_count($page, '>Accepted</span>'));
-        $this->assertSame(1, substr_count($page, '>Waiting</span>'));
+        $this->actingAs($admin)->get('/admin/tenants')->assertNotFound();   // Phase A: removed
     }
 
     public function test_tenant_dashboard_reminds_to_accept(): void

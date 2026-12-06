@@ -1,0 +1,35 @@
+/* RSYNC landlord Subscription page: current plan with its dates, three plan cards, cancel.
+   Builds on the landlord pages' styles. Nothing scrolls sideways at 390 px. */
+@import './landlord-dashboard.css';
+
+.sub-now{padding:18px;margin-bottom:22px;display:grid;gap:10px;max-width:760px;}
+.sub-now h2{font-size:18px;}
+.sub-line{font-size:16px;}
+.sub-dates{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0;}
+.sub-dates div{display:grid;gap:2px;}
+.sub-dates dt{font-size:13px;color:var(--ink2);}
+.sub-dates dd{margin:0;font-weight:600;}
+.sub-pending{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 12px;border-radius:10px;background:var(--soft, #fbf1dc);}
+.sub-pending p{flex:1 1 240px;}
+.sub-h2{font-size:18px;margin:0 0 10px;}
+.sub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;align-items:stretch;}
+.sub-plan{padding:18px;display:flex;flex-direction:column;gap:8px;}
+.sub-plan.is-now{border:2px solid var(--ink);}
+.sub-plan h3{font-size:18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.sub-plan .sub-tag{font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--ink);color:#fff;}
+.sub-price{font-size:26px;font-weight:800;}
+.sub-price small{font-size:14px;font-weight:500;color:var(--ink2);}
+.sub-plan ul{list-style:none;display:grid;gap:4px;font-size:14.5px;padding:0;margin:0 0 4px;}
+.sub-plan li{display:flex;gap:6px;align-items:flex-start;}
+.sub-plan li i{font-size:18px;color:var(--green, #15803d);flex:none;}
+.sub-form{display:grid;gap:6px;margin-top:auto;}
+.sub-form label{font-size:14px;font-weight:600;}
+.sub-plan select{width:100%;min-height:44px;padding:8px 10px;border:1.5px solid rgba(0,0,0,.35);border-radius:10px;font:inherit;background:#fff;}
+.sub-plan .btn{width:100%;justify-content:center;min-height:44px;}
+.sub-foot{margin-top:auto;}
+.sub-cancel{margin-top:22px;padding:14px 18px;max-width:760px;}
+.sub-cancel summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;}
+.sub-cancel form{display:grid;gap:10px;margin-top:8px;justify-items:start;}
+.sub-check{display:flex;align-items:center;gap:8px;min-height:44px;}
+.sub-check input{width:20px;height:20px;}
+.sub-note{font-size:14px;color:var(--ink2);}

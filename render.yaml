@@ -1,0 +1,52 @@
+# Render Blueprint: New -> Blueprint -> pick this repo. Values marked sync:false
+# are asked for in the dashboard (secrets are never stored in Git).
+# Uses the existing Dockerfile; docker/start.sh caches config and runs only pending (additive) migrations.
+# Ported from repair-reports/contracts (20237789); bill job settings added (docs/BILLS.md).
+services:
+  - type: web
+    name: rsync
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free            # change to starter to avoid sleeping when idle
+    region: singapore     # closest to the Philippines; keep near your Supabase project
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      - { key: APP_NAME, value: RSYNC }
+      - { key: APP_ENV, value: production }
+      - { key: APP_DEBUG, value: "false" }
+      - { key: LOG_LEVEL, value: warning }
+      - { key: APP_KEY, sync: false }          # php artisan key:generate --show
+      - { key: APP_URL, sync: false }          # https://<service>.onrender.com
+
+      - { key: DB_CONNECTION, value: pgsql }
+      - { key: DB_HOST, sync: false }
+      - { key: DB_PORT, value: "5432" }
+      - { key: DB_DATABASE, value: postgres }
+      - { key: DB_USERNAME, sync: false }
+      - { key: DB_PASSWORD, sync: false }
+      - { key: DB_SSLMODE, value: require }
+      - { key: DB_EMULATE_PREPARES, value: "true" }
+      - { key: DB_PERSISTENT, value: "true" }
+
+      - { key: SESSION_DRIVER, value: database }
+      - { key: SESSION_SECURE_COOKIE, value: "true" }   # the session cookie is only sent over HTTPS (review M9)
+      - { key: SESSION_ENCRYPT, value: "true" }          # session rows in the database are encrypted
+      - { key: CACHE_STORE, value: file }
+      - { key: QUEUE_CONNECTION, value: database }
+
+      - { key: PHOTOS_DRIVER, value: supabase }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SECRET_KEY, sync: false }
+      - { key: SUPABASE_BUCKET, value: room-photos }
+      - { key: SUPABASE_PRIVATE_BUCKET, value: documents }
+
+      - { key: MAIL_MAILER, value: brevo }
+      - { key: BREVO_API_KEY, sync: false }
+      - { key: MAIL_FROM_ADDRESS, sync: false }
+      - { key: MAIL_FROM_NAME, value: RSYNC }
+
+      # Daily bill job and early contract ends (docs/BILLS.md): the first visit of the day runs it,
+      # or set BILLS_CRON_TOKEN and call POST /cron/bills from a free outside scheduler.
+      - { key: BILLS_RUN_ON_VISIT, value: "true" }
+      - { key: BILLS_CRON_TOKEN, sync: false }

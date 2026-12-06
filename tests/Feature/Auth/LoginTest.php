@@ -146,7 +146,7 @@ class LoginTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.9'])
             ->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123'])
             ->assertRedirect(route('tenant.dashboard'));
-        $this->get('/logout');
+        $this->post('/logout');
 
         // After the minute: the right password works.
         $this->travel(46)->seconds();
@@ -167,7 +167,7 @@ class LoginTest extends TestCase
         $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123'])
             ->assertRedirect(route('tenant.dashboard'));
         $this->assertSame(0, RateLimiter::attempts('login-tries:kobe@gmail.com|127.0.0.1'));
-        $this->get('/logout');
+        $this->post('/logout');
 
         // So 4 more wrong tries are still not a lock.
         for ($i = 1; $i <= 4; $i++) {
@@ -204,17 +204,19 @@ class LoginTest extends TestCase
         $this->assertNotSame($before, session()->getId());
     }
 
-    public function test_logout_by_link_and_by_form(): void
+    public function test_logout_needs_the_form_and_an_old_link_asks_first(): void
     {
         $this->makeUser('kobe@gmail.com', 'tenant');
+        $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);
+        $this->assertAuthenticated();
 
-        foreach (['get', 'post'] as $method) {
-            $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);
-            $this->assertAuthenticated();
+        // Phase A (security review L1): a link (GET) no longer logs out; it shows a page with the Log out button.
+        $this->get('/logout')->assertOk()->assertSee('Log out?')->assertSee('<form method="POST" action="' . route('logout') . '"', false);
+        $this->assertAuthenticated();
 
-            $this->$method('/logout')->assertRedirect(route('login'));
-            $this->assertGuest();
-        }
+        $this->post('/logout')->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->get('/logout')->assertRedirect(route('login'));
     }
 
     public function test_tenant_dashboard_is_only_for_tenants(): void
@@ -224,7 +226,7 @@ class LoginTest extends TestCase
         $this->makeUser('mae@gmail.com', 'landlord');
         $this->post('/login', ['email' => 'mae@gmail.com', 'password' => 'secret123']);
         $this->get('/tenant/dashboard')->assertRedirect(route('login'));
-        $this->get('/logout');
+        $this->post('/logout');
 
         $this->makeUser('kobe@gmail.com', 'tenant');
         $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);

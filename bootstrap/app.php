@@ -15,11 +15,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
             'throttle' => \App\Http\Middleware\ThrottlePerRoute::class,   // one counter per route, same limits
+            'audit.admin' => \App\Http\Middleware\AuditAdminWrites::class,   // Phase A: one activity-log line per admin form
         ]);
-        
+        // A suspended account is logged out on its next request (admin Accounts page).
+        $middleware->appendToGroup('web', \App\Http\Middleware\EnsureAccountActive::class);
+        // Phase A: security headers (CSP, no framing, referrer, nosniff, permissions) on every page and response.
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         // Render (and most hosts) put a proxy in front of the app that handles HTTPS.
         // Trusting it makes links, redirects and secure cookies use https://.
-        $middleware->trustProxies(at: '*');
+        // Only the standard X-Forwarded-For, -Host, -Port and -Proto headers are read (no Prefix or AWS ELB headers; review M7).
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

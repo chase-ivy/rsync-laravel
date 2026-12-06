@@ -39,14 +39,14 @@ class EmailVerificationTest extends TestCase
         Notification::fake();
 
         $this->post('/register', [
-            'email' => 'kobe@gmail.com', 'password' => 'Secret123', 'password_confirmation' => 'Secret123', 'role' => 'tenant',
+            'email' => 'kobe@gmail.com', 'password' => 'Secret123', 'password_confirmation' => 'Secret123', 'role' => 'tenant', 'agree' => '1',
         ]);
 
         $user = User::where('email', 'kobe@gmail.com')->first();
         Notification::assertSentTo($user, VerifyEmail::class);
         $this->assertFalse($user->hasVerifiedEmail());
 
-        $this->get('/login?registered=1')->assertSee('We sent a verification link to your email.');
+        $this->get('/login?registered=1')->assertSee('We sent an email to that address. Open it to verify your email, then log in.');
     }
 
     public function test_the_link_verifies_the_email_without_being_logged_in(): void
@@ -100,7 +100,7 @@ class EmailVerificationTest extends TestCase
         $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123'])
             ->assertRedirect(route('tenant.dashboard'));
         $this->get('/tenant/dashboard')->assertOk()->assertSee('Please verify your email');
-        $this->get('/logout');
+        $this->post('/logout');
 
         $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);   // again right away
         Notification::assertSentToTimes($user, VerifyEmail::class, 1);

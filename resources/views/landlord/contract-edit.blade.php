@@ -1,4 +1,4 @@
-@extends('layouts.public', ['css' => 'resources/css/landlord-dashboard.css', 'js' => 'resources/js/public-nav.js'])
+@extends('layouts.public', ['css' => 'resources/css/landlord-dashboard.css', 'js' => 'resources/js/contract-format.js'])
 
 @section('title', 'Edit contract ' . $code . ' · RSYNC')
 
@@ -15,7 +15,7 @@
 
 <main id="main" class="wrap" tabindex="-1">
     <div class="top-bar">
-        <h1>Edit Contract {{ $code }}</h1>
+        <h1>Edit contract {{ $code }}</h1>
         <p class="c-intro">Changes apply to this contract only. The tenant sees the new terms and the date of the change on their contract. If anything changes, the tenant gets an email and a notice and has to accept the contract again.</p>
     </div>
 
@@ -51,8 +51,9 @@
 
         <div class="c-actions">
             <button type="submit" class="btn btn-dark">Save changes</button>
-            <a href="{{ route('landlord.contracts.edit', ['tenancy' => $contract->tenant_id, 'standard' => 1]) }}" class="btn btn-ghost" onclick="return confirm('Replace the terms with the standard format? Nothing is saved until you click Save.')">Reset to the standard format</a>
-            <a href="{{ route('contracts.show', $contract->tenant_id) }}" class="btn btn-amber" target="_blank" rel="noopener">View contract</a>
+            <a href="{{ route('landlord.contracts.edit', ['tenancy' => $contract->tenant_id, 'standard' => 1]) }}" class="btn btn-ghost" data-confirm="Replace the terms with the standard format? Nothing is saved until you click Save.">Reset to the standard format</a>
+            <a href="{{ route('contracts.show', $contract->tenant_id) }}" class="btn btn-line" target="_blank" rel="noopener">View contract<span class="sr"> (opens in a new tab)</span></a>
+            <span class="c-live-count" data-live-count aria-live="polite"></span>
             <a href="{{ route('landlord.tenants') }}" class="btn btn-ghost">Cancel</a>
         </div>
     </form>

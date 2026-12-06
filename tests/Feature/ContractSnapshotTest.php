@@ -34,7 +34,7 @@ class ContractSnapshotTest extends TestCase
             'user_id' => $owner->user_id,
             'repairs_policy' => 'tenant',
             'deposit' => 2500,
-            'advance_months' => 2,
+            'advance_months' => 1,   // RA 9653: at most 1 month for rent of ₱10,000 or less (Phase A)
             'utilities_note' => 'Water included.',
             'terms' => ['Rent is due every 5th.'],
             'house_rules' => ['Curfew at 11 PM.'],
@@ -63,7 +63,7 @@ class ContractSnapshotTest extends TestCase
         $this->assertSame(4500.0, $c->monthly_rent);
         $this->assertSame('tenant', $c->repairs_policy);
         $this->assertSame(2500.0, $c->deposit);
-        $this->assertSame(2, $c->advance_months);
+        $this->assertSame(1, $c->advance_months);
         $this->assertSame('Water included.', $c->utilities_note);
         $this->assertSame(['Rent is due every 5th.'], $c->terms);
         $this->assertSame(['Curfew at 11 PM.'], $c->house_rules);
@@ -97,7 +97,7 @@ class ContractSnapshotTest extends TestCase
         // The landlord raises the price and rewrites the template afterwards.
         $room->update(['price' => 9999]);
         $this->actingAs($landlord)->post('/landlord/contract', [
-            'repairs_policy' => 'landlord', 'deposit' => '8000', 'advance_months' => '3', 'utilities_note' => 'New note.',
+            'repairs_policy' => 'landlord', 'deposit' => '8000', 'advance_months' => '1', 'utilities_note' => 'New note.',
             'terms' => 'Brand new term.', 'house_rules' => 'Brand new rule.',
         ])->assertSessionHasNoErrors();
 
@@ -105,7 +105,7 @@ class ContractSnapshotTest extends TestCase
             ->assertSee('₱4,500.00')
             ->assertDontSee('₱9,999.00')
             ->assertSee('₱2,500.00')
-            ->assertSee('2 months of rent in advance')
+            ->assertSee('1 month of rent in advance')
             ->assertSee('Water included.')
             ->assertSee(ContractDefaults::REPAIRS_SENTENCES['tenant'])
             ->assertSee('Rent is due every 5th.')
@@ -140,7 +140,7 @@ class ContractSnapshotTest extends TestCase
             ->assertSee(ContractDefaults::TERMS[0])
             ->assertSee(ContractDefaults::HOUSE_RULES[0])
             ->assertSee(ContractDefaults::REPAIRS_SENTENCES['landlord'])
-            ->assertDontSee('Security deposit');
+            ->assertSee('Not stated');   // contract v2: a value that was never set says so
 
         // Landlord saves a template → the old contract shows it.
         $this->template($landlord);
@@ -150,7 +150,7 @@ class ContractSnapshotTest extends TestCase
             ->assertDontSee(ContractDefaults::TERMS[0]);
     }
 
-    public function test_tenant_landlord_and_admin_can_view_others_cannot(): void
+    public function test_tenant_and_landlord_can_view_others_and_admins_cannot(): void
     {
         $landlord = $this->user('l@gmail.com', 'landlord');
         $tenant = $this->user('t@gmail.com', 'tenant');
@@ -161,7 +161,7 @@ class ContractSnapshotTest extends TestCase
 
         $this->actingAs($tenant)->get($url)->assertOk()->assertSee('Rent is due every 5th.')->assertDontSee('Edit contract');
         $this->actingAs($landlord)->get($url)->assertOk();
-        $this->actingAs($this->user('a@gmail.com', 'admin'))->get($url)->assertOk()->assertSee('Curfew at 11 PM.');
+        $this->actingAs($this->user('a@gmail.com', 'admin'))->get($url)->assertForbidden();   // Phase A: not for admins
         $this->actingAs($this->user('x@gmail.com', 'tenant'))->get($url)->assertForbidden();
         $this->actingAs($this->user('y@gmail.com', 'landlord'))->get($url)->assertForbidden();
     }

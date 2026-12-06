@@ -397,3 +397,67 @@ tbody tr:last-child td{border-bottom:none;}
 /* Messages: "2 new messages" in the My rooms summary */
 .summary-link{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;}
 .summary-link:hover{color:var(--mark);}
+.rating-link{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;}
+.rating-link:hover{color:var(--mark);}
+
+/* "About this room" box: the prompt list above the text. */
+.desc-tips{margin:0 0 8px;padding-left:20px;display:grid;gap:2px;}
+[data-desc-box] textarea{min-height:140px;}
+
+/* Applicants page: questions from visitors ("Ask the landlord" on a room page). */
+.inq{background:#fff;border:1px solid var(--border);border-radius:var(--r);margin:0 0 18px;padding:0 16px;}
+.inq summary{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;font-weight:700;font-size:16px;list-style:none;}
+.inq summary::-webkit-details-marker{display:none;}
+.inq summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid var(--ink2);border-bottom:2px solid var(--ink2);transform:rotate(45deg);transition:transform .15s;}
+.inq[open] summary::after{transform:rotate(-135deg);}
+.inq-t{display:flex;align-items:center;gap:8px;}
+.inq-t i{font-size:20px;}
+.inq-n{min-width:26px;padding:0 8px;border-radius:999px;background:#ebe9e3;font-size:13.5px;line-height:24px;text-align:center;}
+.inq-card{border-top:1px solid var(--border);padding:12px 0;display:grid;gap:4px;}
+.inq-meta{font-size:14px;color:var(--ink2);}
+.inq-msg{white-space:pre-line;overflow-wrap:anywhere;font-size:15px;}
+.inq-reply{font-size:14px;color:var(--ink2);overflow-wrap:anywhere;}
+.inq-empty{border-top:1px solid var(--border);padding:12px 0 14px;color:var(--ink3);font-size:14.5px;}
+
+/* Contract format: payment controls and the detailed repair terms (ported in merge 6). */
+.c-lead{margin:-6px 0 12px;max-width:640px;}
+.c-narrow{max-width:420px;}
+.c-more{border:1px solid var(--border);border-radius:12px;padding:0 16px;margin:0 0 18px;}
+.c-more summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer;}
+.c-more[open] summary{border-bottom:1px solid var(--border);margin-bottom:12px;}
+.c-card .field textarea.c-small{min-height:110px;}
+@media (min-width:1101px){.row3{grid-template-columns:repeat(3,minmax(0,1fr));}}
+
+/* Contract format: the legal limits box (Phase A). Plain grey box; errors stay red under each field. */
+.c-law{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border:1px solid var(--border-strong);border-radius:12px;padding:12px 14px;margin:0 0 16px;max-width:760px;}
+.c-law i{font-size:21px;flex-shrink:0;margin-top:1px;}
+.c-law p{font-size:15px;line-height:1.5;color:var(--ink);}
+.flash.warn{background:var(--warn-bg);border-color:var(--warn-line);color:#78350f;}
+.flash.warn a{text-decoration:underline;text-underline-offset:3px;font-weight:600;}
+
+/* Phase B (adviser form 2A): contract format in four plain sections, with the legal checks shown while choosing */
+.c-sec{padding:20px 0;border-top:1px solid var(--border);}
+.c-sec:first-of-type{border-top:0;padding-top:0;}
+.c-sec>h2{margin-bottom:4px;}
+.c-opt{font-weight:400;color:var(--ink3);}
+.c-live{display:block;border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.45;margin-top:6px;}
+.c-live.err{background:var(--red-bg);color:#7f1d1d;border:1px solid #fecaca;}
+.c-live.warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-line);}
+.c-card .field .is-bad-live{border:2px solid var(--red) !important;}
+.c-card .field .is-warn{border:2px solid #d97706 !important;}
+.c-live-count{font-size:14px;color:var(--red);font-weight:600;}
+
+/* Room card "More" menu (UI review 5: one main button per card) */
+.rb-menu{position:relative;}
+.rb-menu>summary{list-style:none;}
+.rb-menu>summary::-webkit-details-marker{display:none;}
+.rb-menu>summary .bx-chevron-down{font-size:20px;transition:transform .15s;}
+.rb-menu[open]>summary{border-color:var(--ink);}
+.rb-menu[open]>summary .bx-chevron-down{transform:rotate(180deg);}
+.rb-menu-pop{position:absolute;left:0;top:calc(100% + 6px);min-width:220px;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.16);padding:6px;z-index:40;display:grid;}
+.rb-menu-pop button{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;text-align:left;font-weight:600;cursor:pointer;}
+.rb-menu-pop button:hover,.rb-menu-pop button:focus-visible{background:var(--soft);}
+.rb-menu-pop button i{font-size:19px;}
+.rb-menu-pop .danger{color:var(--red);}
+.rb-full-note{align-self:center;font-size:14px;color:var(--ink3);font-weight:600;}
+@media (prefers-reduced-motion:reduce){.rb-menu>summary .bx-chevron-down{transition:none;}}

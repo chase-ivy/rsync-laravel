@@ -7,7 +7,8 @@
 
 Landlords and sublessors upload these on their **Account** page ("Verification documents").
 The files are private: only the owner and RSYNC admins can open them. An admin reviews them in
-**Admin Dashboard → Verify Users** and approves or rejects the account.
+**Admin > Verifications** and approves or rejects the account. Since Phase A a landlord's rooms are public
+only after this approval (and while the account is not suspended); see `Room::scopeFromApprovedOwner`.
 
 ## Documents RSYNC asks for
 
@@ -31,7 +32,7 @@ The files are private: only the owner and RSYNC admins can open them. An admin r
 
 - The account status shown to the landlord (`User::permitStatus()`) is still based on the business
   permit and the admin's decision: *Not uploaded → Waiting for review → Approved / Not accepted*.
-- A landlord appears in **Verify Users** once the business permit is uploaded (same as before).
+- A landlord or sublessor appears in **Verifications** once any document is uploaded. Tenants are never reviewed.
   The admin sees a link for every uploaded document and a note listing required documents that are missing.
 - Uploading any new document sends the account back for review, because the admin has not seen it yet.
 - The list of documents lives in one place in the code: `App\Models\User::OWNER_DOCUMENTS`.

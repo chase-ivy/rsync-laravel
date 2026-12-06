@@ -46,4 +46,24 @@
     </label>
 
     <button type="submit" class="f-go"><i class="bx bx-search" aria-hidden="true"></i> Search</button>
+
+    {{-- "Use my location": asks first in plain words, then the browser asks for permission. The position only goes
+         into this search (rounded to about 100 m, inside Baguio) and is never saved. --}}
+    @php($b = \App\Support\RoomFilters::BOUNDS)
+    <div class="f-locate" data-locate data-bounds="{{ implode(',', [$b['lat'][0], $b['lat'][1], $b['lng'][0], $b['lng'][1]]) }}">
+        @if ($filters->near === \App\Support\RoomFilters::MY_LOCATION)
+            <span class="f-locate-on"><i class="bx bx-current-location" aria-hidden="true"></i> Showing rooms near your location</span>
+            <button type="button" class="f-locate-link" data-locate-off>Stop using my location</button>
+        @else
+            <button type="button" class="f-locate-link" data-locate-ask aria-expanded="false"><i class="bx bx-current-location" aria-hidden="true"></i> Use my location</button>
+        @endif
+        <div class="f-locate-ask" data-locate-box hidden>
+            <p>Show rooms near you? Your browser will ask to share your location. RSYNC only uses it for this search and does not save it.</p>
+            <div class="f-locate-btns">
+                <button type="button" class="f-locate-yes" data-locate-yes>Allow and search</button>
+                <button type="button" class="f-locate-no" data-locate-no>Not now</button>
+            </div>
+        </div>
+        <p class="f-locate-msg" data-locate-msg role="status" aria-live="polite"></p>
+    </div>
 </form>

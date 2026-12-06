@@ -148,7 +148,7 @@ class ProfilePhotoPermitTenantsTest extends TestCase
         $this->actingAs($withPermit)->post('/account/permit', ['permit' => UploadedFile::fake()->image('permit.jpg')]);
 
         $admin = $this->user('a@gmail.com', 'admin');
-        $this->actingAs($admin)->get('/admin/dashboard')
+        $this->actingAs($admin)->get('/admin/verifications')
             ->assertSee('Permit Landlord')
             ->assertSee(route('account.permit.show', $withPermit->user_id))
             ->assertDontSee('No Permit Landlord');
@@ -213,7 +213,7 @@ class ProfilePhotoPermitTenantsTest extends TestCase
     public function test_dashboard_nav_has_account_then_tenants(): void
     {
         $this->actingAs($this->user('l@gmail.com', 'landlord'))->get('/landlord/dashboard')
-            ->assertSeeInOrder(['Tenants', 'Repairs', 'Rental contract', 'Account', 'Log out']);   // the shared top bar
+            ->assertSeeInOrder(['Tenants', 'Repairs', 'Contract format', 'Account', 'Log out']);   // the shared top bar
     }
 
     public function test_sublessor_uses_the_landlord_dashboard(): void

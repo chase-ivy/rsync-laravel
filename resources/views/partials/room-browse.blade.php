@@ -10,8 +10,9 @@
 --}}
 @php
     $user = auth()->user();
-    // A tenant who already rents a room can't apply for another; landlords and admins don't apply at all.
-    $canApply = ! $user || ($user->role === 'tenant' && ! $user->tenancies()->where('status', 'Active')->exists());
+    // Phase B: a tenant may rent several rooms (not the same one twice); landlords and admins don't apply at all.
+    $canApply = ! $user || $user->role === 'tenant';
+    $myRoomIds = $user?->role === 'tenant' ? $user->tenancies()->where('status', 'Active')->pluck('room_id')->map(fn ($id) => (int) $id)->all() : [];
     $chips = $filters->chips();
     $noun = fn (int $n) => $n === 1 ? 'room' : 'rooms';
 @endphp
@@ -69,14 +70,14 @@
             @else
                 <div class="grid">
                     @foreach ($cards as $r)
-                        @include('partials.room-card', ['r' => $r, 'withApply' => $canApply])
+                        @include('partials.room-card', ['r' => $r, 'withApply' => $canApply && ! in_array((int) $r->room_id, $myRoomIds, true)])
                     @endforeach
                 </div>
                 @if ($cards instanceof \Illuminate\Contracts\Pagination\Paginator)
                     {{ $cards->links('partials.pagination') }}
                 @endif
                 @if (isset($moreUrl) && $cards->count() < $total)
-                    <a class="more-link" href="{{ $moreUrl }}">See all {{ $total }} {{ $noun($total) }} <i class="bx bx-right-arrow-alt" aria-hidden="true"></i></a>
+                    <a class="more-link" href="{{ $moreUrl }}">See all {{ $total }} {{ $noun($total) }}</a>
                 @endif
             @endif
         </div>

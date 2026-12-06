@@ -33,4 +33,18 @@ class Pages
 
         return $previous === $base || str_starts_with($previous, $base . '?') || str_starts_with($previous, $base . '#') ? $previous : $base;
     }
+
+    /** Like backTo(), but any of these pages counts (the admin home and the full list share the same buttons). */
+    public static function backToAny(array $routes): string
+    {
+        $previous = url()->previous();
+        foreach ($routes as $route) {
+            $base = route($route);
+            if ($previous === $base || str_starts_with($previous, $base . '?') || str_starts_with($previous, $base . '#')) {
+                return $previous;
+            }
+        }
+
+        return route($routes[0]);
+    }
 }

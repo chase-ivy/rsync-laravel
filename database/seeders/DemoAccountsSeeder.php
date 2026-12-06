@@ -64,6 +64,10 @@ class DemoAccountsSeeder extends Seeder
                 if ($verified) {
                     $user->forceFill(['email_verified_at' => now()]);
                 }
+                // Phase A: rooms are public only for approved landlords; the demo landlord and sublessor are approved.
+                if (in_array($role, ['landlord', 'sublessor'], true)) {
+                    $user->forceFill(['verified' => true, 'approved_without_documents_at' => now()]);
+                }
                 $user->save();
                 $this->command?->info("Created {$email}");
             } else {

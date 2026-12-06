@@ -151,7 +151,9 @@ class ApplicationViewingTest extends TestCase
         $other = $this->room($landlord, 'Room 2');
         Tenancy::create(['user_id' => $tenant->user_id, 'room_id' => $other->room_id, 'start_date' => '2026-11-01', 'end_date' => '2027-05-01', 'status' => 'Active']);
         $this->actingAs($tenant)->post('/rooms/apply', ['room_id' => $this->room($landlord, 'Room 3')->room_id] + $this->answers())
-            ->assertJsonPath('message', 'You already have a room (Room 2). You can apply for another room after your current stay ends.');
+            ->assertJsonPath('status', 'success');   // Phase B: one account may rent several rooms
+        $this->actingAs($tenant)->post('/rooms/apply', ['room_id' => $other->room_id] + $this->answers())
+            ->assertJsonPath('message', 'You already rent this room.');
     }
 
     // ───────────── The Apply window: consent with the real details ─────────────
@@ -682,5 +684,18 @@ class ApplicationViewingTest extends TestCase
         $this->actingAs($landlord)->post('/landlord/applications/viewing/propose', ['application_id' => $app->application_id, 'viewing_date' => ['x'], 'viewing_time' => '10:00'])
             ->assertOk()->assertJson(['status' => 'error', 'message' => 'Please choose a real day and time.']);
         $this->actingAs($landlord)->post('/landlord/rooms/applicants', ['room_id' => [$room->room_id]])->assertOk()->assertExactJson([]);
+    }
+
+    /** From Zhoul09's branch (without the people_count part): a room that filled up takes no new applications. */
+    public function test_apply_rechecks_that_the_room_still_has_space(): void
+    {
+        $room = $this->room($this->user('l@gmail.com', 'landlord'), 'Small room', 1);
+        $tenant = $this->user('k@gmail.com');
+        Tenancy::create(['user_id' => $this->user('occupant@gmail.com')->user_id, 'room_id' => $room->room_id,
+            'start_date' => '2026-11-01', 'end_date' => '2027-05-01', 'status' => 'Active']);
+
+        $this->actingAs($tenant)->post('/rooms/apply', ['room_id' => $room->room_id])
+            ->assertExactJson(['status' => 'error', 'message' => 'This room has just been filled. Please choose another room.']);
+        $this->assertSame(0, RoomApplication::count());
     }
 }

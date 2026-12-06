@@ -163,3 +163,11 @@ if (m) {
 
 // ── Messages with one applicant (resources/js/chat.js). A notice link ?chat=12 opens that conversation. ──
 initChat();
+
+// The notice "New question about ..." links to #inquiries: open the folded list there.
+const openInquiries = () => {
+    const box = document.getElementById('inquiries');
+    if (box && location.hash === '#inquiries') box.open = true;
+};
+openInquiries();
+window.addEventListener('hashchange', openInquiries);

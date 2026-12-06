@@ -38,6 +38,10 @@ class AppServiceProvider extends ServiceProvider
         // On the live site every link must be https:// (Render serves the app over HTTPS only).
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
+            // Debug pages show code and settings to anyone (security review L8): warn loudly if left on.
+            if (config('app.debug')) {
+                \Illuminate\Support\Facades\Log::critical('APP_DEBUG is true in production. Set APP_DEBUG=false.');
+            }
         }
 
         // Chat: at most 20 messages a minute per person (all conversations together), with a plain answer.

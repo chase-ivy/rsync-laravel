@@ -1,0 +1,19 @@
+/* RSYNC landlord Contracts page: one block per room, one row per contract (a small card on phones).
+   Same look as the Tenants page: it reuses that page's styles (landlord-tenants.css), which in turn
+   build on landlord-dashboard.css (top bar, buttons, footer). Only what is new is below. */
+@import './landlord-tenants.css';
+
+.tc-row .tg-who .mut{overflow-wrap:anywhere;}
+.tc-end{grid-column:1/-1;margin:0;padding:10px 12px;background:var(--soft);border:1px solid var(--border);border-radius:10px;font-size:14px;color:var(--ink2);}
+.tc-end b{color:var(--ink);}
+.tc-pages{margin-top:20px;}
+.pager{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 0;}
+.pager-btn{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--border-strong,var(--border));border-radius:10px;background:#fff;font-size:15px;font-weight:600;color:var(--ink);text-decoration:none;}
+a.pager-btn:hover{border-color:var(--ink);}
+.pager-btn.is-off{color:var(--ink3);opacity:.6;}
+.pager-info{font-size:14.5px;color:var(--ink2);}
+
+@media (min-width:1101px){
+    /* Person / period / rent / acceptance / buttons */
+    .tc-row{grid-template-columns:minmax(0,1fr) 230px 170px 170px 270px;}
+}

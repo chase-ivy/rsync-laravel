@@ -1,6 +1,6 @@
 /* RSYNC Account page: one card with tabs (Profile, Personal details, Documents or Valid ID, Password).
    Same look as the landlord and tenant pages (landlord-dashboard.css: tokens, top bar, buttons, footer).
-   Admins keep their own black top bar (partials/admin-nav, styled below). */
+   Admins use the same shared top bar since Phase A. */
 @import './landlord-dashboard.css';
 
 .acc{max-width:908px;}
@@ -91,14 +91,6 @@
 .locked{display:flex;gap:12px;align-items:center;padding:14px 16px;border:1px dashed var(--border-strong);border-radius:12px;background:var(--soft);color:var(--ink2);}
 .locked i{font-size:22px;flex:none;}
 
-/* Admins: their own black top bar (same as the admin pages) */
-.adm-bar nav{background:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:0 32px;min-height:56px;flex-shrink:0;}
-.adm-bar nav>span{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:#fff;letter-spacing:3px;}
-.adm-bar nav>span em{color:var(--amber);font-style:normal;}
-.adm-bar .nav-links{display:flex;gap:8px;flex-wrap:wrap;}
-.adm-bar .nav-links a{display:inline-flex;align-items:center;min-height:40px;font-size:14px;color:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.3);padding:0 12px;border-radius:8px;}
-.adm-bar .nav-links a:hover{color:#fff;border-color:rgba(255,255,255,.6);}
-.adm-bar .nav-links a:focus-visible{outline-color:#fff;}
 .pn-skip{position:absolute;left:12px;top:-80px;z-index:700;background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;font-weight:600;}
 .pn-skip:focus{top:12px;}
 
@@ -121,5 +113,16 @@
     .doc-do{justify-content:stretch;flex-direction:column;align-items:stretch;}
     .doc-do .btn{width:100%;}
     .file-name{max-width:none;}
-    .adm-bar nav{flex-wrap:wrap;gap:8px 12px;padding:8px 16px;}
 }
+
+/* Your data tab (Phase A): download my data, request account deletion. */
+.data-block{border-top:1px solid var(--border);padding:18px 0 4px;margin-top:14px;display:grid;gap:10px;justify-items:start;}
+.data-block h3{font-size:17px;font-weight:700;}
+.data-block p{max-width:66ch;color:var(--ink2);}
+.data-state{display:flex;gap:8px;align-items:flex-start;padding:10px 14px;border-radius:12px;background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn) !important;}
+.data-state i{font-size:20px;}
+.data-form{display:grid;gap:12px;width:100%;max-width:520px;}
+.data-form textarea{width:100%;min-height:64px;padding:10px 12px;border:1.5px solid #84848f;border-radius:10px;}
+.data-check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;cursor:pointer;}
+.data-check input{width:22px;height:22px;flex-shrink:0;}
+.data-block .btn{min-height:44px;}

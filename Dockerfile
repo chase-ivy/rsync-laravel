@@ -15,9 +15,12 @@ RUN npm run build
 FROM php:8.5-apache
 
 # PostgreSQL driver (Supabase) + zip/unzip for Composer.
+# GD (JPEG, PNG, WEBP) and exif: photos are re-encoded on upload so camera data (GPS) is removed and they are
+# turned upright (security review M5, app/Support/RoomPhotos::shrunk).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libpq-dev libzip-dev unzip git \
- && docker-php-ext-install pdo_pgsql zip \
+ && apt-get install -y --no-install-recommends libpq-dev libzip-dev unzip git libjpeg62-turbo-dev libpng-dev libwebp-dev \
+ && docker-php-ext-configure gd --with-jpeg --with-webp \
+ && docker-php-ext-install pdo_pgsql zip gd exif \
  && rm -rf /var/lib/apt/lists/*
 
 # Production PHP settings: 5 MB photos (same as the app's limit), faster code (opcache).

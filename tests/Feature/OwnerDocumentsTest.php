@@ -170,16 +170,22 @@ class OwnerDocumentsTest extends TestCase
         $this->actingAs($landlord)->post('/account/documents/business_permit', ['document' => $this->pdf()]);
         $this->post('/account/documents/barangay_clearance', ['document' => $this->pdf()]);
 
-        // Only an FSIC, no business permit: not in the list yet (same rule as before).
+        // Phase A: any document puts a landlord in the list (only an FSIC so far: business permit is missing).
         $this->actingAs($this->user('l2@gmail.com', 'landlord', 'No Permit Landlord'))->post('/account/documents/fire_safety_certificate', ['document' => $this->pdf()]);
+        // A landlord who sent nothing is not in the list.
+        $this->user('l3@gmail.com', 'landlord', 'Nothing Sent Landlord')->forceFill(['verified' => false])->save();
 
-        $this->actingAs($this->user('a@gmail.com', 'admin'))->get('/admin/dashboard')->assertOk()
+        $admin = $this->user('a@gmail.com', 'admin');
+        $this->actingAs($admin)->get('/admin/verifications')->assertOk()
             ->assertSee('Permit Landlord')
             ->assertSee(route('account.permit.show', $landlord->user_id))
             ->assertSee(route('account.documents.show', [$landlord->user_id, 'barangay_clearance']))
             ->assertDontSee(route('account.documents.show', [$landlord->user_id, 'sanitary_permit']))
             ->assertSee('Missing: Fire Safety Inspection Certificate (FSIC), Sanitary Permit')
-            ->assertDontSee('No Permit Landlord');
+            ->assertSee('No Permit Landlord')
+            ->assertDontSee('Nothing Sent Landlord');
+        // The home page counts them and shows the oldest.
+        $this->get('/admin/dashboard')->assertOk()->assertSee('Permit Landlord');
     }
 
     public function test_admin_sees_complete_note_when_all_required_documents_are_uploaded(): void
@@ -190,8 +196,8 @@ class OwnerDocumentsTest extends TestCase
             $this->post('/account/documents/' . $type, ['document' => $this->pdf()]);
         }
 
-        $this->actingAs($this->user('a@gmail.com', 'admin'))->get('/admin/dashboard')
-            ->assertSee('All required documents uploaded')
+        $this->actingAs($this->user('a@gmail.com', 'admin'))->get('/admin/verifications')
+            ->assertSee('All required documents sent')
             ->assertDontSee('Missing:');
 
         $this->post(route('admin.users.approve', $landlord->user_id));

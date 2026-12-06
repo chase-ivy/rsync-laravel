@@ -1,7 +1,7 @@
 // RSYNC sign-in pages.
-// The old pages call togglePw() from onclick="...", so it must be on window
-// (Vite keeps everything else private inside the bundle).
-// Login passes its eye button, so the button can say whether the password is showing.
+// The eye button ([data-pw-toggle]) shows or hides the password and says which (no inline onclick: Phase B CSP).
+// window.togglePw stays for any old page that still calls it.
+document.querySelectorAll('[data-pw-toggle]').forEach(b => b.addEventListener('click', () => window.togglePw(b)));
 window.togglePw = function (btn) {
     const p = document.getElementById('pw');
     p.type = p.type === 'password' ? 'text' : 'password';
@@ -81,6 +81,7 @@ document.querySelectorAll('form[data-validate]').forEach(form => {
     const confirm = get('password_confirmation');
     const role = form.querySelector('input[type="radio"][name="role"]');   // the first choice carries the message
     const plan = form.querySelector('select[name="plan"]');
+    const agree = form.querySelector('input[type="checkbox"][name="agree"]');   // sign-up: Terms and Privacy notice
     const rules = form.querySelector('[data-pw-rules]');
     const touched = new Set();
 
@@ -113,8 +114,9 @@ document.querySelectorAll('form[data-validate]').forEach(form => {
             : (confirm.value !== pw.value ? 'The passwords do not match.' : '')),
         role: () => mark(role, role && roleValue() === '' ? 'Please choose: looking for a room, or renting out rooms.' : ''),
         plan: () => mark(plan, plan && !plan.disabled && plan.value === '' ? 'Please choose a plan.' : ''),
+        agree: () => mark(agree, agree && !agree.checked ? 'Please tick the box to agree to the Terms and conditions and the Privacy notice.' : ''),
     };
-    const inputs = { email, password: pw, password_confirmation: confirm, role, plan };
+    const inputs = { email, password: pw, password_confirmation: confirm, role, plan, agree };
 
     Object.entries(inputs).forEach(([name, input]) => {
         if (!input) return;
@@ -123,11 +125,16 @@ document.querySelectorAll('form[data-validate]').forEach(form => {
             roleRadios.forEach(r => r.addEventListener('change', () => { if (touched.has('role')) checks.role(); }));
             return;
         }
+        if (input.type === 'checkbox') {
+            // The consent box: no message when Tab passes it; ticking it clears a message from a send.
+            input.addEventListener('change', () => { if (touched.has(name)) checks[name](); });
+            return;
+        }
         // Check when leaving a field, then live while fixing it (not while typing the first time).
         input.addEventListener('blur', () => {
             if (input.value !== '' || touched.has(name)) { touched.add(name); checks[name](); updateRules(); }
         });
-        input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
+        input.addEventListener(input.tagName === 'SELECT' || input.type === 'checkbox' ? 'change' : 'input', () => {
             if (name === 'password') updateRules();
             if (touched.has(name)) checks[name]();
             if (name === 'password' && touched.has('password_confirmation')) checks.password_confirmation();

@@ -57,7 +57,10 @@ class RoomFilters
     public const NEAR_KM = 1.5;
 
     /** Baguio and its edges; a point outside is ignored. */
-    private const BOUNDS = ['lat' => [16.30, 16.50], 'lng' => [120.50, 120.70]];
+    /** The place name used when a visitor searches near their own position ("Use my location"). */
+    public const MY_LOCATION = 'your location';
+
+    public const BOUNDS = ['lat' => [16.30, 16.50], 'lng' => [120.50, 120.70]];
 
     /**
      * Everything a public room list needs, shared by the home page and /rooms:
@@ -86,14 +89,14 @@ class RoomFilters
     }
 
     /**
-     * Every listed room (a free slot, newest first) with its listing info (current_occupants, cover_image).
+     * Every listed room (a free slot, an approved landlord who is not suspended, newest first) with its listing info (current_occupants, cover_image).
      * The home page, /rooms, the live search and the login page all read this one list, so it is
      * cached for LISTED_CACHE_TTL seconds as plain rows; saving or deleting a room, a photo or a
      * tenancy clears it (AppServiceProvider). With CACHE_STORE=file these pages need no query at all.
      */
     public static function listed(): Collection
     {
-        $rows = Cache::remember(self::LISTED_CACHE_KEY, self::LISTED_CACHE_TTL, fn () => Room::withListingInfo()->withOpenSlots()
+        $rows = Cache::remember(self::LISTED_CACHE_KEY, self::LISTED_CACHE_TTL, fn () => Room::withListingInfo()->withOpenSlots()->fromApprovedOwner()
             ->orderByDesc('created_at')->orderByDesc('room_id')
             ->toBase()->get()->map(fn ($row) => (array) $row)->all());
 

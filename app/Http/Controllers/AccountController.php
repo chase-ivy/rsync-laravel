@@ -156,7 +156,7 @@ class AccountController extends Controller
         return $this->backTo('valid-id', 'Your valid ID was uploaded.');
     }
 
-    /** GET /account/valid-id/{id}: the tenant, admins, and the tenant's landlord (current or applied to) may open it. */
+    /** GET /account/valid-id/{id}: the tenant and the tenant's landlord (current or applied to) may open it. Not admins. */
     public function validId(Request $request, int $id): Response
     {
         $owner = User::find($id);
@@ -264,6 +264,7 @@ class AccountController extends Controller
         }
 
         $old = $user->{$type};
+        $wasListing = $user->canListRooms() && $user->ownedRooms()->exists();
         $user->forceFill([
             $type => $name,
             $type . '_uploaded_at' => now(),
@@ -274,9 +275,13 @@ class AccountController extends Controller
             PrivateFiles::delete($old);
         }
 
-        return $this->backTo('documents', $isPermit
+        // An approved landlord goes back to waiting (the replaced file is deleted, so the old approval no longer rests on
+        // a checked document): say plainly that the rooms are hidden until then (QA final D2).
+        $hidden = $wasListing ? ' Your rooms are hidden from tenants until then.' : '';
+
+        return $this->backTo('documents', ($isPermit
             ? 'Business permit uploaded. An admin will review it.'
-            : "{$doc['label']} uploaded. An admin will review it.");
+            : "{$doc['label']} uploaded. An admin will review it.") . $hidden);
     }
 
     /** GET /account/documents/{id}/{type}: shows one verification document. Only its owner and admins may open it. */
@@ -284,9 +289,10 @@ class AccountController extends Controller
     {
         abort_unless(array_key_exists($type, User::OWNER_DOCUMENTS), 404);
         $viewer = $request->user();
-        abort_unless((int) $viewer->user_id === $id || $viewer->role === 'admin', 403);
-
         $owner = User::find($id);
+        // The owner, or an admin checking a landlord's or sublessor's documents (never a tenant's files).
+        abort_unless((int) $viewer->user_id === $id || ($viewer->role === 'admin' && $owner?->isOwner()), 403);
+
         $file = $owner?->{$type} ? PrivateFiles::get($owner->{$type}) : null;
         abort_unless($file, 404);
 
@@ -297,9 +303,10 @@ class AccountController extends Controller
     public function permit(Request $request, int $id): Response
     {
         $viewer = $request->user();
-        abort_unless((int) $viewer->user_id === $id || $viewer->role === 'admin', 403);
-
         $owner = User::find($id);
+        // The owner, or an admin checking a landlord's or sublessor's documents (never a tenant's files).
+        abort_unless((int) $viewer->user_id === $id || ($viewer->role === 'admin' && $owner?->isOwner()), 403);
+
         $file = $owner?->business_permit ? PrivateFiles::get($owner->business_permit) : null;
         abort_unless($file, 404);
 
@@ -315,14 +322,20 @@ class AccountController extends Controller
         return back()->with('msg', $msg)->with('account_tab', $tab);
     }
 
-    /** Shows a private file in the browser, never cached. */
+    /**
+     * Shows a private file, never cached. Pictures open in the browser inside a sandbox (no scripts, no access to
+     * the site); PDFs are downloaded instead, because a PDF opened on the site's own address could run as the site.
+     */
     private function inline(array $file, string $name): Response
     {
+        $isPdf = str_contains(strtolower((string) $file['type']), 'pdf');
+
         return response($file['body'], 200, [
             'Content-Type' => $file['type'],
-            'Content-Disposition' => 'inline; filename="' . $name . '"',
+            'Content-Disposition' => ($isPdf ? 'attachment' : 'inline') . '; filename="' . $name . ($isPdf ? '.pdf' : '') . '"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
         ]);
     }
 

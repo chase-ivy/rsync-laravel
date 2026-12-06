@@ -40,6 +40,7 @@ class HomeController extends Controller
 
                return Room::withListingInfo()
             ->withOpenSlots()   // full rooms are not shown in the search either
+            ->fromApprovedOwner()   // nor rooms of landlords who are not approved or are suspended
             ->where(function($q) use ($like) {
                 // MariaDB ignored upper/lower case; LOWER() keeps that on PostgreSQL.
                 $q->whereRaw('LOWER(room_name) LIKE ?', [$like])

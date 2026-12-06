@@ -67,17 +67,18 @@ class ContractPageTest extends TestCase
             ->assertSee('2 persons')
             ->assertSee('House rules')
             ->assertSee('Signature over printed name')
-            ->assertSee('onclick="window.print()"', false)
-            ->assertSee('Print / Save as PDF');
+            ->assertSee('data-print', false)->assertDontSee('onclick=', false)
+            ->assertSee('Print or save as PDF');
     }
 
-    public function test_landlord_of_the_room_and_admins_can_open_it(): void
+    public function test_landlord_of_the_room_can_open_it_but_admins_cannot(): void
     {
         [$contract, , $landlord] = $this->contract();
         $url = route('contracts.show', $contract->tenant_id);
 
         $this->actingAs($landlord)->get($url)->assertOk();
-        $this->actingAs($this->user('a@gmail.com', 'admin', 'Admin'))->get($url)->assertOk();
+        // Phase A (need-to-know): the contract shows rent, phones and the emergency contact. Not for admins.
+        $this->actingAs($this->user('a@gmail.com', 'admin', 'Admin'))->get($url)->assertForbidden();
     }
 
     public function test_everyone_else_is_refused(): void
@@ -99,7 +100,7 @@ class ContractPageTest extends TestCase
 
         $this->actingAs($tenant)->get('/tenant/dashboard')->assertSee($url)->assertSee('Review and accept your contract');
         $this->actingAs($landlord)->get('/landlord/tenants')->assertSee($url)->assertSee('Contract');
-        $this->actingAs($this->user('a@gmail.com', 'admin', 'Admin'))->get('/admin/tenants')->assertSee($url);
+        $this->actingAs($this->user('a@gmail.com', 'admin', 'Admin'))->get('/admin/tenants')->assertNotFound();   // removed in Phase A
     }
 
     public function test_missing_details_show_blank_lines_instead_of_errors(): void

@@ -1,0 +1,67 @@
+/* RSYNC landlord Money page (tenant payments and transactions). Builds on the landlord pages' styles.
+   Rows are cards, the record form sits on the right on laptops and below on phones; nothing scrolls sideways. */
+@import './landlord-dashboard.css';
+
+.fin-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:#e6e4dd;border-radius:12px;margin-bottom:16px;max-width:420px;}
+.fin-seg a{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:9px;font-size:15px;font-weight:600;color:var(--ink2);text-decoration:none;text-align:center;}
+.fin-seg a:hover{background:rgba(255,255,255,.55);}
+.fin-seg a[aria-current="page"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.1);}
+
+.fin-tiles{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px;padding:0;max-width:760px;}
+.fin-tiles li{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:grid;gap:2px;}
+.fin-tiles span{font-size:13.5px;color:var(--ink3);}
+.fin-tiles b{font-size:20px;font-variant-numeric:tabular-nums;}
+
+.fin-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start;}
+.fin-layout:not(:has(.fin-side-col)){grid-template-columns:minmax(0,1fr);}
+.fin-main{min-width:0;}
+.fin-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:0 12px;align-items:end;max-width:none;padding:16px 16px 4px;margin-bottom:16px;}
+.fin-filter .field{margin-bottom:12px;}
+.fin-filter-act{display:flex;gap:8px;margin-bottom:12px;}
+.fin-list-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:8px;}
+.fin-list-h h2{font-family:'Syne',sans-serif;font-size:19px;display:flex;align-items:center;gap:8px;}
+.fin-list-h .n{font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;background:#fff;border:1px solid var(--border);border-radius:999px;padding:0 9px;line-height:22px;}
+.fin-export{display:flex;flex-wrap:wrap;gap:4px 14px;}
+.fin-export a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
+.fin-export i{font-size:18px;}
+.fin-note{font-size:14px;color:var(--ink3);margin-bottom:10px;}
+.fin-list{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px;}
+.fin-row{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 16px;}
+.fin-row.is-pending{border-left:4px solid #b45309;}
+.fin-main-c{min-width:0;display:grid;gap:2px;}
+.fin-amt{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;}
+.fin-what{font-size:14px;font-weight:500;color:var(--ink2);}
+.fin-meta{font-size:14px;color:var(--ink2);overflow-wrap:anywhere;}
+.fin-meta b{color:var(--ink);font-weight:600;}
+.fin-side{display:flex;align-items:center;gap:10px;flex:none;}
+.fin-side form{margin:0;}
+.fin-empty{background:#fff;border:1px dashed var(--border-strong);border-radius:14px;padding:18px;color:var(--ink3);}
+.fin-side-col{position:sticky;top:88px;}
+.fin-add{padding:18px;max-width:none;}
+.fin-add h2{margin-top:0;}
+.fin-add .btn{width:100%;}
+.fin-radios{display:flex;gap:16px;}
+.fin-radios label{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:500;}
+.fin-radios input{width:20px;height:20px;accent-color:var(--ink);}
+.st{display:inline-flex;align-items:center;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:#eceae4;color:#2e2e3a;white-space:nowrap;}
+.st.ok{background:#dcfce7;color:#14532d;}
+.st.due{background:#ffedd5;color:#9a3412;}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+
+@media (max-width:1000px){
+    .fin-layout{grid-template-columns:minmax(0,1fr);}
+    .fin-side-col{position:static;}
+}
+@media (max-width:560px){
+    .fin-tiles{grid-template-columns:1fr 1fr;}
+    .fin-tiles li:last-child{grid-column:1/-1;}
+    .fin-row{flex-direction:column;align-items:stretch;}
+    .fin-side{justify-content:space-between;}
+    .fin-side .btn{min-height:48px;}
+}
+
+/* UI review 6: filters folded behind a Filter button, under the list heading */
+.fin-fold{margin:0 0 12px;}
+.fin-fold>summary{list-style:none;display:inline-flex;min-height:44px;}
+.fin-fold>summary::-webkit-details-marker{display:none;}
+.fin-fold[open]>summary{margin-bottom:10px;border-color:var(--ink);}

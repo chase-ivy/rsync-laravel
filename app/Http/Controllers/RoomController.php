@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Review;
 use App\Models\Room;
 use App\Support\RoomFilters;
 use Illuminate\Http\Request;
@@ -52,11 +53,26 @@ class RoomController extends Controller
         }
 
         $images = $room->images()->orderBy('image_id')->get();
+        $user = request()->user();
+        $landlordId = $room->owner_id ? (int) $room->owner_id : null;
+
         return view('rooms.show', [
             'room' => $room,
             'images' => $images,
             // The occupant count is not shown to the public any more; it only decides "Room Full".
             'full' => (int) $room->current_occupants >= max(1, (int) ($room->max_occupants ?? 1)),
+            // Ratings and feedback (public to read; tenants who rented here can write).
+            'roomSummary' => Review::summary(Review::ROOM, $room->room_id),
+            'landlordSummary' => $landlordId ? Review::summary(Review::LANDLORD, $landlordId) : ['avg' => null, 'count' => 0],
+            'reviews' => Review::with('user:user_id,name')->visible()->about(Review::ROOM, $room->room_id)->latest('id')->limit(10)->get(),
+            'landlordReviews' => $landlordId ? Review::with('user:user_id,name')->visible()->about(Review::LANDLORD, $landlordId)->latest('id')->limit(5)->get() : collect(),
+            'myRoomReview' => Review::mine($user, Review::ROOM, $room),
+            'myLandlordReview' => Review::mine($user, Review::LANDLORD, $room),
+            'canRateRoom' => Review::canRate($user, Review::ROOM, $room),
+            'canRateLandlord' => Review::canRate($user, Review::LANDLORD, $room),
+            'landlordName' => $room->owner ? \App\Support\PublicNav::shortName($room->owner) : null,
+            // Direct link to a room of a landlord who is not approved or is suspended: shown, but no Apply or questions.
+            'takingApplications' => $room->ownerCanTakeTenants(),
         ]);
     }
 }

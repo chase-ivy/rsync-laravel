@@ -4,7 +4,7 @@
     Styles: resources/css/tenant-dashboard.css (builds on the landlord pages). Script: resources/js/tenant-dashboard.js.
     A page fills: title, content, and optionally head (extra <head> lines) and after (windows after <main>).
 --}}
-@extends('layouts.public', ['css' => 'resources/css/tenant-dashboard.css', 'js' => 'resources/js/tenant-dashboard.js'])
+@extends('layouts.public', ['css' => 'resources/css/tenant-dashboard.css', 'js' => $js ?? 'resources/js/tenant-dashboard.js'])
 
 @section('fonts')
 @include('partials.fonts', ['family' => 'Syne:wght@700;800&family=DM+Sans:wght@400;500;600;700'])
@@ -23,6 +23,7 @@
 </main>
 <footer class="ft">
     <div class="foot-logo">RS<em>Y</em>NC</div>
+    @include('partials.legal-links')
     <p>© 2026 RSYNC. All rights reserved.</p>
 </footer>
 @yield('after')

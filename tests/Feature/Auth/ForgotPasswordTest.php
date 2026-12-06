@@ -25,12 +25,18 @@ class ForgotPasswordTest extends TestCase
         ]);
     }
 
-    /** Runs step 1 and returns the code that was saved. */
+    /** Runs step 1 and returns the code from the email (Phase A: the database keeps only its hash). */
     private function requestCode(string $email = 'kobe@gmail.com'): string
     {
+        $code = '';
+        Event::listen(MessageSent::class, function (MessageSent $e) use (&$code) {
+            if (preg_match('/code is: (\d{6})/', (string) $e->message->getTextBody(), $m)) {
+                $code = $m[1];
+            }
+        });
         $this->post('/forgot-password', ['email' => $email])->assertRedirect(route('password.otp'));
 
-        return PasswordReset::latest('id')->value('otp');
+        return $code;
     }
 
     public function test_page_looks_like_the_old_one(): void
@@ -39,23 +45,42 @@ class ForgotPasswordTest extends TestCase
             ->assertOk()
             ->assertSee('Forgot your password?')
             ->assertSee('name="_token"', false)
-            ->assertSee('Send OTP');
+            ->assertSee('Send the code');
     }
 
-    public function test_unknown_email_shows_the_old_message(): void
+    public function test_unknown_email_gets_the_same_answer_and_no_code(): void
     {
-        $this->post('/forgot-password', ['email' => 'nobody@gmail.com'])
-            ->assertOk()
-            ->assertSee('No account found with that email.')
-            ->assertSee('value="nobody@gmail.com"', false);
-
+        // Phase A (security review M3): nobody can use this form to find out who has an account.
+        $this->post('/forgot-password', ['email' => 'nobody@gmail.com'])->assertRedirect(route('password.otp'));
+        $this->get('/verify-otp')->assertOk()->assertSee('If <strong>nobody@gmail.com</strong> has an RSYNC account', false);
+        $this->post('/verify-otp', ['otp' => '123456'])->assertOk()->assertSee('That code is wrong or has expired.');
         $this->assertSame(0, PasswordReset::count());
+    }
+
+    public function test_the_code_is_stored_hashed_and_tries_are_counted_in_the_database(): void
+    {
+        $this->user();
+        $otp = $this->requestCode();
+        $reset = PasswordReset::first();
+        $this->assertSame('', $reset->otp);
+        $this->assertTrue(Hash::check($otp, $reset->code_hash));
+        $this->assertStringNotContainsString($otp, (string) $reset->code_hash);
+
+        // A fresh session (another browser, or many requests at once) does not reset the count.
+        $wrong = $otp === '000000' ? '111111' : '000000';
+        $this->post('/verify-otp', ['otp' => $wrong]);
+        $this->flushSession();
+        $this->withSession(['reset_email' => 'kobe@gmail.com'])->post('/verify-otp', ['otp' => $wrong]);
+        $this->assertSame(2, $reset->fresh()->attempts);
     }
 
     public function test_sends_a_6_digit_code_that_expires_in_10_minutes(): void
     {
         $this->user();
-        Event::fake([MessageSent::class]);
+        $sent = [];
+        Event::listen(MessageSent::class, function (MessageSent $e) use (&$sent) {
+            $sent[] = [$e->message->getSubject(), $e->message->getTo()[0]->getAddress()];
+        });
 
         $otp = $this->requestCode('KOBE@gmail.com');   // capitals still find the account
 
@@ -64,12 +89,7 @@ class ForgotPasswordTest extends TestCase
         $this->assertSame('kobe@gmail.com', $reset->email);
         $this->assertFalse($reset->used);
         $this->assertEqualsWithDelta(now()->addMinutes(10)->timestamp, $reset->expires_at->timestamp, 5);
-
-        Event::assertDispatched(MessageSent::class, function (MessageSent $e) use ($otp) {
-            return $e->message->getSubject() === 'RSYNC — Your Password Reset OTP'
-                && str_contains($e->message->getTextBody(), "Your OTP code is: {$otp}")
-                && $e->message->getTo()[0]->getAddress() === 'kobe@gmail.com';
-        });
+        $this->assertSame([['RSYNC: your password reset code', 'kobe@gmail.com']], $sent);
     }
 
     public function test_asking_again_replaces_the_old_code(): void
@@ -108,7 +128,7 @@ class ForgotPasswordTest extends TestCase
         $otp = $this->requestCode();
         $wrong = $otp === '000000' ? '111111' : '000000';
 
-        $this->post('/verify-otp', ['otp' => $wrong])->assertOk()->assertSee('Invalid or expired OTP.');
+        $this->post('/verify-otp', ['otp' => $wrong])->assertOk()->assertSee('That code is wrong or has expired.');
         $this->get('/reset-password')->assertRedirect(route('password.request'));
     }
 
@@ -119,7 +139,7 @@ class ForgotPasswordTest extends TestCase
 
         $this->travel(11)->minutes();
 
-        $this->post('/verify-otp', ['otp' => $otp])->assertOk()->assertSee('Invalid or expired OTP.');
+        $this->post('/verify-otp', ['otp' => $otp])->assertOk()->assertSee('That code is wrong or has expired.');
     }
 
     public function test_five_wrong_codes_kill_the_code(): void
@@ -131,10 +151,10 @@ class ForgotPasswordTest extends TestCase
         for ($i = 1; $i <= 5; $i++) {
             $response = $this->post('/verify-otp', ['otp' => $wrong]);
         }
-        $response->assertSee('Too many wrong codes. Please request a new OTP.');
+        $response->assertSee('Too many wrong codes. Please ask for a new code.');
 
         // Even the right code no longer works.
-        $this->post('/verify-otp', ['otp' => $otp])->assertOk()->assertSee('Please request a new OTP.');
+        $this->post('/verify-otp', ['otp' => $otp])->assertOk()->assertSee('That code is wrong or has expired.');
         $this->get('/reset-password')->assertRedirect(route('password.request'));
     }
 
@@ -147,7 +167,7 @@ class ForgotPasswordTest extends TestCase
 
         $this->withSession(['reset_email' => 'kobe@gmail.com'])
             ->post('/verify-otp', ['otp' => $otp])
-            ->assertSee('Invalid or expired OTP.');
+            ->assertSee('That code is wrong or has expired.');
     }
 
     public function test_passwords_must_match_and_not_be_empty(): void

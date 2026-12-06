@@ -2,6 +2,7 @@
 // and on Applications the viewing-time and cancel windows. Every form also works without this script.
 import './public-nav.js';   // the top bar: account menu, Notices, phone Menu
 import { initChat } from './chat.js';
+import { shrinkInputAll, submitAfterShrinking } from './image-shrink.js';
 
 // Old links to the one-page dashboard (#payments, #maintenance, #applications; notices saved before the split):
 // go to the page they mean, keeping ?chat=. The My room page also does this in <head>, before it is drawn.
@@ -35,6 +36,7 @@ if (!followOldHash()) {
     }
 
     initWindows();
+    initRepairPhotos();
 
     // Messages with the landlord (resources/js/chat.js). A notice link ?chat=12 or ?chat=t12 opens it.
     initChat();
@@ -126,4 +128,48 @@ function initWindows() {
         e.currentTarget.textContent = 'Cancelling…';
         cancelForm.submit();
     });
+}
+
+// ── Repairs: pictures for a new request (optional) ──
+// Shows small previews of the chosen pictures, checks how many, and makes big phone photos smaller before sending.
+function initRepairPhotos() {
+    const input = document.querySelector('[data-photo-input]');
+    if (!input) return;
+    const max = Number(input.dataset.max) || 5;
+    const list = document.querySelector('[data-photo-picks]');
+    const err = document.querySelector('[data-photo-err]');
+    let urls = [];
+
+    const setErr = msg => {
+        err.textContent = msg;
+        err.hidden = !msg;
+        input.setCustomValidity(msg);
+        if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+    };
+
+    input.addEventListener('change', () => {
+        urls.forEach(u => URL.revokeObjectURL(u));
+        urls = [];
+        list.replaceChildren();
+        const files = [...(input.files || [])];
+        const bad = files.find(f => !/^image\/(jpeg|png|webp)$/.test(f.type));
+        if (files.length > max) setErr(`You chose ${files.length} pictures. Please choose up to ${max}.`);
+        else if (bad) setErr('Pictures must be JPG, PNG or WEBP photos.');
+        else setErr('');
+
+        files.slice(0, max).forEach(f => {
+            if (!/^image\//.test(f.type)) return;
+            const url = URL.createObjectURL(f);
+            urls.push(url);
+            const li = document.createElement('li');
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = f.name;   // textContent-safe: alt is an attribute, never HTML
+            li.append(img);
+            list.append(li);
+        });
+        list.hidden = !list.children.length;
+        if (!err.textContent) shrinkInputAll(input);
+    });
+    submitAfterShrinking(input.form);
 }

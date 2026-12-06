@@ -184,3 +184,27 @@
 a.pager-btn:hover{border-color:var(--ink);}
 .pager-btn.is-off{color:var(--ink3);opacity:.6;}
 .pager-info{font-size:14px;color:var(--ink3);}
+
+/* Phones: View and Apply on the cards are 44px tall (from Zhoul09's branch). */
+@media (max-width:720px){
+    .view-btn{min-height:44px;padding:0 16px;font-size:14px;}
+}
+/* Phase B: "Show on map" is a 44px target on phones */
+@media (max-width:640px){.c-maplink{min-height:44px;font-size:13px;}}
+
+/* "Use my location" under the filters: a quiet link that opens a short plain-words question first. */
+.f-locate{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:14px;}
+.filters--stacked .f-locate{order:0;margin-top:-4px;}   /* right under the Location and Room type boxes */
+.f-locate-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 2px;border:none;background:none;color:var(--ink);font:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+.f-locate-link:hover,.f-locate-link:focus-visible{text-decoration-color:var(--amber);text-decoration-thickness:2px;}
+.f-locate-link i{font-size:18px;}
+.f-locate-on{display:inline-flex;align-items:center;gap:6px;color:#1f6b3a;font-weight:500;}
+.f-locate-ask{flex-basis:100%;padding:12px 14px;border:1px solid #e2ddd2;border-radius:10px;background:#fff;}
+.f-locate-ask p{margin:0 0 10px;line-height:1.45;color:#2b2b33;}
+.f-locate-btns{display:flex;flex-wrap:wrap;gap:8px;}
+.f-locate-yes,.f-locate-no{min-height:44px;padding:0 16px;border-radius:10px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;}
+.f-locate-yes{border:none;background:var(--ink);color:#fff;}
+.f-locate-yes:hover{background:var(--amber);}
+.f-locate-no{border:1px solid #cfc9bd;background:#fff;color:var(--ink);}
+.f-locate-msg{flex-basis:100%;margin:0;color:#4a4a57;}
+.f-locate-msg:empty{display:none;}

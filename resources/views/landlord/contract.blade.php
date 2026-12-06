@@ -1,4 +1,4 @@
-@extends('layouts.public', ['css' => 'resources/css/landlord-dashboard.css', 'js' => 'resources/js/public-nav.js'])
+@extends('layouts.public', ['css' => 'resources/css/landlord-dashboard.css', 'js' => 'resources/js/contract-format.js'])
 
 @section('title', 'Contract format · RSYNC')
 
@@ -12,8 +12,8 @@
 
 <main id="main" class="wrap" tabindex="-1">
     <div class="top-bar">
-        <h1>My Contract Format</h1>
-        <p class="c-intro">Write your own terms and house rules. Every new tenant you assign gets a contract with these terms. Contracts you already made keep their terms; change one with "Edit contract" on the Tenants page.</p>
+        <h1>Contract format</h1>
+        <p class="c-intro">Every new tenant you add gets a contract with these terms. Contracts you already made keep their own terms; change one with "Edit contract" on the Tenants page.</p>
     </div>
 
     @if ($msg)<div class="toast {{ $isErr ? 'err' : '' }}">{{ $msg }}</div>@endif
@@ -26,12 +26,14 @@
 
     <form method="POST" action="{{ route('landlord.contract.save') }}" class="c-card">
         @csrf
-        @include('partials.contract-fields', ['terms' => $terms])
+        @include('partials.contract-fields', ['terms' => $terms, 'suggest' => true, 'rents' => $rents])
 
+        {{-- One main button; Preview is a plain button (UI review 7). --}}
         <div class="c-actions">
             <button type="submit" class="btn btn-dark">Save contract format</button>
-            <a href="{{ route('landlord.contract', ['standard' => 1]) }}" class="btn btn-ghost" onclick="return confirm('Replace the boxes with the standard format? Nothing is saved until you click Save.')">Reset to the standard format</a>
-            <a href="{{ route('landlord.contract.preview') }}" class="btn btn-amber" target="_blank" rel="noopener">Preview contract</a>
+            <a href="{{ route('landlord.contract.preview') }}" class="btn btn-line" target="_blank" rel="noopener">Preview contract<span class="sr"> (opens in a new tab)</span></a>
+            <a href="{{ route('landlord.contract', ['standard' => 1]) }}" class="btn btn-ghost" data-confirm="Replace the boxes with the standard format? Nothing is saved until you click Save.">Reset to the standard format</a>
+            <span class="c-live-count" data-live-count aria-live="polite"></span>
             @if ($savedAt)<span class="t-sub">Last saved {{ $savedAt->format('M j, Y g:i A') }}</span>@endif
         </div>
     </form>

@@ -35,7 +35,7 @@ class RepairNotifier
     }
 
     /**
-     * The landlord or the admin changed the request: tell the tenant who sent it.
+     * The landlord changed the request: tell the tenant who sent it.
      * $change: the new status ('In Progress', 'Completed') or 'reply' when only the reply changed.
      * One notice per request while it is unread (a newer change updates it and moves it to the top).
      */

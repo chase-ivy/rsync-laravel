@@ -40,8 +40,11 @@ class User extends Authenticatable implements MustVerifyEmail
         'role',
     ];
 
+    // Never in JSON or arrays (defence in depth, security review L2): pages build their own arrays.
     protected $hidden = [
-        'password',
+        'password', 'remember_token', 'valid_id', 'business_permit', 'fire_safety_certificate', 'sanitary_permit',
+        'barangay_clearance', 'contact_number', 'birthday', 'emergency_contact_name', 'emergency_contact_relationship',
+        'emergency_contact_number',
     ];
 
     protected function casts(): array
@@ -49,6 +52,10 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'age' => 'integer',
             'verified' => 'boolean',
+            'consented_at' => 'datetime',            // Terms and Privacy notice accepted at sign-up (consent_version says which)
+            'anonymised_at' => 'datetime',           // the account was deleted on request (AccountEraser)
+            'approved_without_documents_at' => 'datetime',
+            'account_suspended_at' => 'datetime',   // set by an admin (Accounts page); a suspended person cannot log in
             'verification_rejected_at' => 'datetime',
             'business_permit_uploaded_at' => 'datetime',
             'fire_safety_certificate_uploaded_at' => 'datetime',
@@ -135,14 +142,15 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Who may open this user's private files (valid ID): the user, admins, and a landlord/sublessor
+     * Who may open this user's private files (valid ID): the user, and a landlord/sublessor
      * who is this tenant's landlord right now (an Active contract in one of their rooms), or one of whose
      * rooms this tenant has an open application to (Waiting or Verified). A Rejected or Cancelled
      * application, or a contract that ended, no longer gives access.
      */
     public function privateFilesVisibleTo(User $viewer): bool
     {
-        if ((int) $viewer->user_id === (int) $this->user_id || $viewer->role === 'admin') {
+        // Admins are not on this list (Phase A, need-to-know): they never check tenants' IDs.
+        if ((int) $viewer->user_id === (int) $this->user_id) {
             return true;
         }
         if (! $viewer->isOwner()) {
@@ -186,11 +194,26 @@ class User extends Authenticatable implements MustVerifyEmail
         return implode('', $letters) ?: '?';
     }
 
-    /** Users the admin may approve or reject: not admins, and landlords only once they uploaded a business permit. */
+    /** A landlord or sublessor whose rooms are public: documents approved by an admin, not suspended (Room::scopeFromApprovedOwner). */
+    public function canListRooms(): bool
+    {
+        return (bool) $this->verified && $this->account_suspended_at === null;
+    }
+
+    /**
+     * Accounts the admin may approve or reject (Verifications): only landlords and sublessors, once they uploaded at
+     * least one verification document, or who were approved without documents (listed before document checks).
+     * Tenants are never reviewed by admins (Phase A, security review H1): there is nothing of theirs to check.
+     */
     public function scopeReviewable(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
     {
-        return $query->where('role', '!=', 'admin')
-            ->where(fn ($q) => $q->where('role', '!=', 'landlord')->orWhereNotNull('business_permit'));
+        return $query->whereIn('role', ['landlord', 'sublessor'])
+            ->where(function ($q) {
+                foreach (array_keys(self::OWNER_DOCUMENTS) as $doc) {
+                    $q->orWhereNotNull($doc);
+                }
+                $q->orWhereNotNull('approved_without_documents_at');
+            });
     }
 
     /** Business permit review: none (not uploaded), pending, approved or rejected. */
@@ -216,10 +239,13 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Tenancy::class, 'user_id', 'user_id');
     }
 
-    /** The room this user currently rents (an Active contract), or null. A tenant rents one room at a time. */
-    public function activeTenancy(): ?Tenancy
+    /**
+     * Every room this user rents right now (Active contracts), oldest start first. Phase B: one account may rent
+     * several rooms at once (never the same room twice at once); there is no single "the" tenancy any more.
+     */
+    public function activeTenancies(): HasMany
     {
-        return $this->tenancies()->where('status', 'Active')->with('room:room_id,room_name')->first();
+        return $this->tenancies()->where('status', 'Active')->orderBy('start_date')->orderBy('tenant_id');
     }
 
     /** A landlord's own contract format (empty until they save one on the Contract page). */

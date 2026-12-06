@@ -1,0 +1,77 @@
+/* RSYNC landlord Bills page (ported from the billsNotification branch, restyled for the shared top bar).
+   Builds on the landlord pages' styles (landlord-dashboard.css: tokens, buttons, flash, fields, footer).
+   Desktop: lists left, "Send a bill" right. Phones: one column, buttons 44px, nothing scrolls sideways. */
+@import './landlord-dashboard.css';
+
+.bl-layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start;}
+.bl-lists{min-width:0;display:flex;flex-direction:column;gap:24px;}
+.bl-side{position:sticky;top:88px;display:flex;flex-direction:column;gap:12px;min-width:0;}
+
+/* Status words (same look as the Tenants page) */
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;padding:2px 10px;border-radius:999px;white-space:nowrap;line-height:1.4;}
+.st::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;}
+.st.ok{background:#d1fae5;color:#065f46;}
+.st.due{background:#fef3c7;color:#92400e;}
+.st.late{background:#fee2e2;color:#991b1b;}
+.st.info{background:#e0ecff;color:#1e40af;}
+.st.off{background:#ecebe6;color:#45454f;}
+
+/* One section per state */
+.bl-sec-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:10px;}
+.bl-sec-h h2{display:flex;align-items:center;gap:8px;font-family:'Syne',sans-serif;font-size:19px;font-weight:700;}
+.bl-sec-h h2 .n{font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;color:var(--ink2);background:#fff;border:1px solid var(--border);border-radius:999px;padding:0 9px;line-height:22px;}
+.bl-sec-h p{font-size:14px;color:var(--ink3);}
+.bl-none{color:var(--ink3);font-size:15px;padding:4px 2px;}
+
+/* One bill */
+.bl{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px 18px;scroll-margin-top:96px;}
+.bl+.bl{margin-top:10px;}
+.bl:target{box-shadow:0 0 0 3px var(--amber);}
+.bl-reported{border-left:4px solid #1e40af;}
+.bl-overdue{border-left:4px solid var(--red);}
+.bl-main{min-width:0;display:flex;flex-direction:column;gap:3px;}
+.bl h3{font-size:16.5px;font-weight:700;line-height:1.35;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;}
+.bl-what{overflow-wrap:anywhere;}
+.bl-amt{font-variant-numeric:tabular-nums;white-space:nowrap;}
+.bl-meta{font-size:14.5px;color:var(--ink2);overflow-wrap:anywhere;}
+.bl-meta b{font-weight:600;color:var(--ink);}
+.bl-due{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:14px;color:var(--ink3);margin-top:2px;}
+.bl-act{display:flex;align-items:center;gap:6px;flex:none;}
+.bl-act form{margin:0;}
+
+/* Send a bill */
+.bl-add{background:#fff;border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh);}
+.bl-add>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;padding:0 20px;font-family:'Syne',sans-serif;font-size:18px;font-weight:700;cursor:pointer;list-style:none;border-radius:var(--r);}
+.bl-add>summary::-webkit-details-marker{display:none;}
+.bl-add>summary>span{display:inline-flex;align-items:center;gap:8px;}
+.bl-add>summary i{font-size:22px;}
+.bl-add[open]>summary{border-bottom:1px solid var(--border);border-radius:var(--r) var(--r) 0 0;}
+.bl-add[open] .bl-chev{transform:rotate(180deg);}
+.bl-add>.bl-none{padding:16px 20px;}
+.bl-form{padding:16px 20px 20px;}
+.bl-form>.hint{margin-bottom:14px;}
+.bl-form .field input:not(.input),.bl-form .field select,.bl-form .input{width:100%;min-height:44px;border:1.5px solid var(--border-strong);border-radius:10px;padding:0 12px;background:#fff;font-size:15px;}
+.bl-form .money .input{padding-left:28px;}
+.bl-form .field :is(input,select):focus-visible{outline:3px solid var(--focus);outline-offset:1px;border-color:var(--focus);}
+.bl-form .field ::placeholder{color:#6b6b78;opacity:1;}
+.bl-form .field .hint{font-size:13.5px;}
+.bl-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.bl-send{width:100%;min-height:44px;}
+.bl-help{display:flex;gap:10px;font-size:14px;color:var(--ink2);padding:0 4px;}
+.bl-help i{font-size:19px;color:var(--mark);margin-top:1px;flex:none;}
+
+@media (max-width:1100px){
+    .bl-layout{grid-template-columns:minmax(0,1fr) 320px;}
+}
+@media (max-width:900px){
+    .bl-layout{grid-template-columns:1fr;gap:18px;}
+    .bl-side{position:static;order:-1;}
+    .bl{flex-direction:column;align-items:stretch;padding:14px 16px;gap:12px;}
+    .bl-act{flex-wrap:wrap;}
+    .bl-act form:first-child{flex:1 1 auto;display:flex;}
+    .bl-act form:first-child .btn{flex:1;}
+    .bl-act .btn,.bl-act .btn-quiet{min-height:44px;}
+}
+@media (max-width:420px){
+    .bl-row2{grid-template-columns:1fr;gap:0;}
+}

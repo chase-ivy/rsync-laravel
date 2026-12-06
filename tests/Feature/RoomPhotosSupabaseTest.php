@@ -64,7 +64,7 @@ class RoomPhotosSupabaseTest extends TestCase
         Http::fake([self::BASE . '/storage/v1/object/*' => Http::response(['Key' => 'ok'], 200)]);
 
         $this->actingAs($this->landlord())->post('/landlord/rooms', [
-            'room_name' => 'Room 201', 'price' => 4500, 'max_occupants' => 2, 'description' => 'x',
+            'room_name' => 'Room 201', 'price' => 4500, 'max_occupants' => 2, 'description' => 'Quiet room near the school, with a bed, a study table and a window. No pets.',
             'address' => '12 Lower Magsaysay Ave, Brgy. Lourdes',
             'images' => [UploadedFile::fake()->image('cover photo.jpg')],
         ])->assertRedirect(route('landlord.dashboard'));
@@ -95,7 +95,7 @@ class RoomPhotosSupabaseTest extends TestCase
         Http::fake([self::BASE . '/*' => Http::response(['error' => 'Unauthorized'], 403)]);
 
         $this->actingAs($this->landlord())->post('/landlord/rooms', [
-            'room_name' => 'Room 201', 'price' => 4500, 'max_occupants' => 2, 'description' => 'x',
+            'room_name' => 'Room 201', 'price' => 4500, 'max_occupants' => 2, 'description' => 'Quiet room near the school, with a bed, a study table and a window. No pets.',
             'address' => '12 Lower Magsaysay Ave, Brgy. Lourdes',
             'images' => [UploadedFile::fake()->image('a.jpg')],
         ])->assertRedirect(route('landlord.dashboard'));

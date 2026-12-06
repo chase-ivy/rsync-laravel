@@ -86,40 +86,28 @@ class PerformanceTest extends TestCase
         $this->get('/rooms')->assertOk()->assertDontSee('class="pager"', false);
     }
 
-    public function test_admin_lists_are_paged_and_totals_still_count_everything(): void
+    public function test_admin_lists_are_paged_and_the_money_pages_are_gone(): void
     {
         $admin = $this->user('admin@gmail.com', 'admin');
-        $room = $this->room('Room A', ['max_occupants' => 100]);
-        $tenants = collect(range(1, 30))->map(fn ($i) => $this->user("t$i@gmail.com"));
-        foreach ($tenants as $i => $t) {
-            Tenancy::create(['room_id' => $room->room_id, 'user_id' => $t->user_id, 'start_date' => '2026-01-01', 'end_date' => '2027-01-01', 'status' => 'Active']);
-            MaintenanceRequest::create(['tenant_id' => $t->user_id, 'room_id' => $room->room_id, 'description' => "Issue $i", 'status' => $i < 10 ? 'Completed' : 'Pending']);
-            Transaction::create(['transaction_id' => sprintf('202605-RM%02d', $i + 1), 'type' => 'Rental Payment', 'amount' => 100, 'date' => '2026-05-01', 'status' => 'Completed']);
-        }
+        // 28 landlords who sent a permit and wait for a check (20 per page).
         foreach (range(1, 28) as $i) {
-            $this->user("new$i@gmail.com", 'tenant', false);   // unverified: listed in Verify Users
+            $this->user("new$i@gmail.com", 'landlord')->forceFill(['verified' => false, 'business_permit' => "p$i.pdf"])->save();
         }
 
-        $m = $this->actingAs($admin)->get('/admin/maintenance')->assertOk();
-        $m->assertSee('<strong>Total Requests:</strong> 30', false)->assertSee('<strong>Completed:</strong> 10', false)
-            ->assertSee('<strong>Pending:</strong> 20', false)->assertSee('Page 1 of 2');
-        $this->assertSame(50, substr_count($m->getContent(), '<td>MR-') + substr_count($m->getContent(), '<td>MSR-'));
-        $this->actingAs($admin)->get('/admin/maintenance?page=2')->assertOk()->assertSee('Page 2 of 2');
+        $v = $this->actingAs($admin)->get('/admin/verifications')->assertOk();
+        $v->assertSee('28 landlords, oldest first')->assertSee('Page 1 of 2');
+        $this->actingAs($admin)->get('/admin/verifications?page=2')->assertOk()->assertSee('New28')->assertDontSee('New1 ');
+        $this->actingAs($admin)->get('/admin/verifications?page=9')->assertRedirect(url('/admin/verifications?page=2'));
 
-        $t = $this->actingAs($admin)->get('/admin/tenants')->assertOk();
-        $t->assertSee('58 tenant accounts')->assertSee('tenants_page=2', false)->assertSee('contracts_page=2', false)->assertSee('status_page=2', false);
-        // Every running contract is still in the Update Contract select.
-        $this->assertSame(30, substr_count($t->getContent(), 'data-start="2026-01-01"'));
-        $this->actingAs($admin)->get('/admin/tenants?tenants_page=2&contracts_page=2')->assertOk()
-            ->assertSee('Page 2 of 3')->assertSee('contracts_page=2&amp;tenants_page=1#tenants', false);
+        // Home: counts only (the tile), the oldest 3 in the queue.
+        $home = $this->actingAs($admin)->get('/admin/dashboard')->assertOk()->getContent();
+        $this->assertStringContainsString('<b>28</b><strong>Verifications</strong>', $home);
+        $this->assertStringNotContainsString('₱', $home);
 
-        $f = $this->actingAs($admin)->get('/admin/finance')->assertOk();
-        $this->assertSame(25, substr_count($f->getContent(), '<td>202605-RM'));
-        $f->assertSee('/admin/finance?page=2#transactions', false);
-
-        $d = $this->actingAs($admin)->get('/admin/dashboard')->assertOk();
-        $d->assertSee('users_page=2', false);
-        $this->actingAs($admin)->get('/admin/dashboard?users_page=3')->assertOk()->assertSee('New28')->assertDontSee('t1@gmail.com');
+        // Phase A: the old money, tenants and repairs pages no longer exist.
+        foreach (['/admin/maintenance', '/admin/tenants', '/admin/finance', '/admin/transactions/export.csv', '/admin/transactions/report'] as $gone) {
+            $this->actingAs($admin)->get($gone)->assertNotFound();
+        }
     }
 
     // ---------------------------------------------------------------- cached room list
@@ -146,7 +134,7 @@ class PerformanceTest extends TestCase
         $this->assertSame(['Maple House'], $labels('maple'));
 
         // A change the app does not know about (straight SQL) is not seen while cached: the cache is used.
-        DB::table('rooms')->insert(['room_name' => 'Maple Annex', 'price' => 1, 'status' => 'Available', 'max_occupants' => 1]);
+        DB::table('rooms')->insert(['room_name' => 'Maple Annex', 'price' => 1, 'status' => 'Available', 'max_occupants' => 1, 'owner_id' => $room->owner_id]);
         $this->assertSame(['Maple House'], $labels('maple'));
 
         // Created / updated / deleted rooms show up at once.
@@ -248,7 +236,7 @@ class PerformanceTest extends TestCase
 
         $html = $this->get('/')->getContent();
         $this->assertStringContainsString('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>', $html);
-        $this->assertStringContainsString('<link rel="preload" as="style" href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" onload=', $html);
+        $this->assertStringContainsString('<link rel="preload" as="style" href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" data-async-style>', $html);
         $this->assertStringContainsString('<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"', $html);
         $this->assertStringNotContainsString('boxicons@latest', $html);
         $this->assertDoesNotMatchRegularExpression('/<link[^>]+rel="stylesheet"[^>]*>(?!<\/noscript>)/', preg_replace('/<noscript>.*?<\/noscript>/s', '', $html));
@@ -285,7 +273,7 @@ class PerformanceTest extends TestCase
 
         $landlord = $this->user('l@gmail.com', 'landlord');
         $this->actingAs($landlord)->post('/landlord/rooms', [
-            'room_name' => 'Big Photo Room', 'address' => '12 Lower Magsaysay Ave, Brgy. Lourdes', 'price' => '3900', 'max_occupants' => '2',
+            'room_name' => 'Big Photo Room', 'address' => '12 Lower Magsaysay Ave, Brgy. Lourdes', 'price' => '3900', 'max_occupants' => '2', 'description' => 'Quiet room near the school, with a bed, a study table and a window. No pets.',
             'images' => [new UploadedFile($path, 'phone.jpg', 'image/jpeg', null, true)],
         ])->assertRedirect('/landlord/dashboard');
 

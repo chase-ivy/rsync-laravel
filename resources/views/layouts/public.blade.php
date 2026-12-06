@@ -12,7 +12,7 @@
 <title>@yield('title')</title>
 @yield('fonts')
 @stack('head')
-@vite(array_filter([$css ?? null, $js ?? null]))
+@vite(array_filter([$css ?? null, $js ?? null, 'resources/js/page.js']))
 </head>
 <body @yield('body_attrs')>
 @yield('content')
