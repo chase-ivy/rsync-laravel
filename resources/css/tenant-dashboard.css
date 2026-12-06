@@ -82,6 +82,27 @@
 .totals{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);color:var(--ink2);}
 .totals b{color:var(--ink);}
 .chip.prog{background:#dbeafe;color:#1e40af;}
+.chip.late{background:#fee2e2;color:#991b1b;}
+
+/* Payments: bills from the landlord */
+.bills-card{margin-bottom:18px;scroll-margin-top:90px;}
+.bills-card:focus{outline:none;}
+.bills-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:12px;}
+.bills-owed{color:var(--ink2);}
+.bills-owed b{color:var(--ink);font-variant-numeric:tabular-nums;}
+.bills>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--border);scroll-margin-top:90px;}
+.bills>li:first-child{border-top:0;padding-top:0;}
+.bills>li:target{box-shadow:0 0 0 3px var(--amber);border-radius:12px;padding-left:10px;padding-right:10px;}
+.bills>li.late strong{color:var(--red);}
+.bill-main{display:flex;flex-direction:column;min-width:0;}
+.bill-main strong{font-size:16px;overflow-wrap:anywhere;}
+.bill-main .amt{font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:4px;}
+.bill-meta{font-size:14px;color:var(--ink3);}
+.bills .chip{justify-self:end;}
+.bills>li>.chip.prog{grid-column:2 / -1;}
+.bill-pay{margin:0;}
+.bill-pay .btn{min-height:44px;width:auto;}
+.bills-sub{font-size:15px;font-weight:700;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--border);}
 .chip.wait{background:#fef3c7;color:var(--warn);}
 .reqs>li{padding:14px 0;border-top:1px solid var(--border);scroll-margin-top:90px;}
 .reqs>li:first-child{border-top:0;padding-top:0;}
@@ -91,6 +112,19 @@
 .req-room{font-size:14px;color:var(--ink3);margin-top:2px;}
 .reply{margin-top:8px;border-left:3px solid #e4c88f;padding:2px 0 2px 12px;color:var(--ink2);overflow-wrap:anywhere;white-space:pre-line;}
 .reply b{color:var(--ink);}
+.req-photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+.req-photos a{display:block;width:72px;height:72px;border-radius:10px;overflow:hidden;border:1px solid var(--border-strong);background:#f4f3ef;}
+.req-photos img{display:block;width:100%;height:100%;object-fit:cover;}
+.req-photos a:hover{border-color:var(--ink);}
+
+/* Repair form: pictures (optional). The file button is the browser's own, made 44px tall. */
+.photo-field .field-hint{margin:-2px 0 8px;}
+.form-card .photo-field input[type=file]{min-height:44px;padding:6px;border-style:dashed;font-size:15px;cursor:pointer;}
+.photo-field input[type=file]::file-selector-button{min-height:32px;margin-right:10px;padding:0 14px;border:1px solid var(--border-strong);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;}
+.field-err{margin-top:6px;color:var(--red);font-size:14px;font-weight:600;}
+.photo-picks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+.photo-picks li{width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--border-strong);background:#f4f3ef;}
+.photo-picks img{display:block;width:100%;height:100%;object-fit:cover;}
 .date{display:block;margin-top:6px;font-size:14px;color:var(--ink3);}
 
 /* Applications: one row per application, with a small photo */
@@ -143,6 +177,10 @@
     .page-head{flex-wrap:wrap;}
     .page-head .btn{width:100%;}
     .lines>li{grid-template-columns:minmax(0,1fr) auto;}
+    .bills>li{grid-template-columns:minmax(0,1fr) auto;}
+    .bills>li>.chip.prog{grid-column:1 / -1;justify-self:start;}
+    .bill-pay{grid-column:1 / -1;}
+    .bill-pay .btn{width:100%;}
     .lines .chip{grid-column:1 / -1;justify-self:start;}
     .app{grid-template-columns:72px minmax(0,1fr);}
     .app-ph{width:72px;height:56px;grid-row:1 / span 2;}
@@ -155,3 +193,106 @@
 @media (max-width:640px){
     .dlg .row2{grid-template-columns:1fr;}
 }
+
+/* Repairs: how serious it is (ported from the repair-reports/contracts branch). Four choices, each a 44 px+ target. */
+.sev-field{border:0;padding:0;margin:0;min-width:0;}
+.sev-field legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0;}
+.sev-opts{display:grid;grid-template-columns:1fr;gap:8px;}   /* one column: two narrow columns wrapped each hint into 5 lines */
+.sev-opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #84848f;border-radius:10px;background:#fff;cursor:pointer;min-height:44px;}
+.form-card .sev-opt input{width:20px;min-height:0;height:20px;margin-top:2px;flex:none;padding:0;accent-color:#0a0a0f;}
+.sev-opt span{display:grid;gap:2px;}
+.sev-opt small{font-size:13.5px;color:var(--ink3);line-height:1.35;}
+.sev-opt:has(input:checked){border-color:#0a0a0f;box-shadow:0 0 0 1px #0a0a0f;}
+.sev-opt:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:1px;}
+.req-sev{display:inline-block;margin-top:4px;font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;background:#eceae4;color:#2e2e3a;}
+.req-sev.sev-emergency{background:#fee2e2;color:#991b1b;}
+.req-sev.sev-high{background:#ffedd5;color:#9a3412;}
+@media (max-width:560px){.sev-opts{grid-template-columns:1fr;}}
+
+/* Phase B (adviser 1A): room buttons when a tenant rents 2 or more rooms */
+.room-switch{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;}
+.room-switch a{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px 8px 8px;border:1.5px solid var(--border-strong);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none;min-width:0;}
+.room-switch a.rs-all{padding-left:16px;}
+.room-switch a:hover{border-color:var(--ink2);}
+.room-switch a[aria-current=page]{border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--amber);}
+.room-switch a:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}
+.room-switch img,.room-switch .rs-ph{width:56px;height:40px;border-radius:8px;object-fit:cover;flex:none;background:#e9e7e1;}
+.rs-txt{min-width:0;}
+.rs-txt b{display:block;font-size:15px;line-height:1.25;overflow-wrap:anywhere;}
+.rs-txt .s{display:block;color:var(--ink3);font-size:13px;line-height:1.3;}
+.rs-nb{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;margin-left:4px;border-radius:999px;background:var(--amber);color:var(--ink);font-size:13px;font-weight:700;flex:none;}
+.sr{position:absolute !important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.room-name-tag{display:inline-block;margin-top:2px;padding:2px 9px;border-radius:999px;background:#ecebe6;color:#3d3d4a;font-size:13px;font-weight:600;}
+
+/* "Which room is this for?" (forms opened without a chosen room) */
+.room-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;border:0;padding:0;margin:0 0 16px;min-width:0;}
+.room-pick legend{font-size:15px;font-weight:600;margin-bottom:6px;}
+.room-pick label{display:grid;grid-template-columns:22px minmax(0,1fr);gap:2px 10px;align-items:start;padding:12px 14px;border:1.5px solid var(--border-strong);border-radius:12px;background:#fff;cursor:pointer;min-height:44px;}
+.room-pick label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);}
+.room-pick input{width:20px;height:20px;margin-top:2px;accent-color:var(--ink);}
+.room-pick b{font-size:15px;overflow-wrap:anywhere;}
+.room-pick .s{grid-column:2;color:var(--ink3);font-size:14px;}
+.for-room{font-weight:600;color:var(--ink);}
+
+/* Move-in checklist */
+.ck-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+.ck-head h1{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;letter-spacing:-.3px;line-height:1.15;}
+.ck-head p{color:var(--ink2);margin-top:4px;max-width:70ch;}
+.ck-status{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--soft,#f7f6f2);border:1px solid var(--border);color:var(--ink2);font-size:15px;margin-bottom:16px;}
+.ck-status i{font-size:20px;margin-top:1px;}
+.ck-status.ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46;}
+.ck-status.wait{background:#fffbeb;border-color:#fde68a;color:#92400e;}
+.ck-area{margin-bottom:16px;}
+.ck-area>h2{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;margin-bottom:6px;}
+.ck-list{list-style:none;margin:0;padding:0;}
+.ck-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:14px 0;border-top:1px solid var(--border);}
+.ck-list>li:first-child{border-top:0;padding-top:4px;}
+.ck-list h3{font-size:16px;font-weight:700;}
+.ck-seg{display:inline-flex;border:1.5px solid var(--border-strong);border-radius:10px;overflow:hidden;margin:0;padding:0;min-width:0;}
+.ck-seg legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}
+.ck-seg label{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;min-width:96px;padding:0 12px;font-weight:600;font-size:14px;cursor:pointer;border-left:1.5px solid var(--border-strong);background:#fff;}
+.ck-seg label:first-of-type{border-left:0;}
+.ck-seg input{position:absolute;opacity:0;width:1px;height:1px;}
+.ck-seg label:has(input:checked){background:var(--ink);color:#fff;}
+.ck-seg label.bad:has(input:checked){background:#991b1b;}
+.ck-seg label:has(input:focus-visible){outline:3px solid #2563eb;outline-offset:-3px;}
+.ck-extra{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 16px;align-items:start;}
+.ck-extra label.flabel{display:block;font-size:14px;font-weight:600;margin-bottom:4px;}
+.ck-extra input[type=text]{border:1px solid #84848f;border-radius:10px;width:100%;min-height:44px;padding:0 12px;font:inherit;font-size:16px;background:#fff;}
+.ck-extra input[type=file]{min-height:44px;font-size:14px;max-width:100%;}
+.ck-photos{display:flex;gap:8px;flex-wrap:wrap;list-style:none;margin:6px 0 0;padding:0;grid-column:1/-1;}
+.ck-photos li{display:flex;flex-direction:column;gap:4px;align-items:flex-start;}
+.ck-photos img{width:88px;height:66px;border-radius:8px;object-fit:cover;background:#ddd;display:block;}
+.ck-photos button{min-height:44px;padding:0 10px;border:1px solid var(--border-strong);border-radius:8px;background:#fff;font:inherit;font-size:14px;cursor:pointer;}
+.ck-read{grid-column:1/-1;color:var(--ink2);font-size:15px;}
+.ck-cond{display:inline-flex;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;}
+.ck-cond.good{background:#d1fae5;color:#065f46;}
+.ck-cond.damaged{background:#fee2e2;color:#991b1b;}
+.ck-cond.missing{background:#fef3c7;color:#92400e;}
+.ck-cond.none{background:#ecebe6;color:#45454f;}
+.ck-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding-top:16px;}
+.ck-bar .btn{min-height:48px;}
+.ck-tick{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start;padding:12px 14px;border:1.5px solid var(--border-strong);border-radius:12px;font-size:15px;cursor:pointer;min-height:44px;margin:8px 0;}
+.ck-tick input{width:20px;height:20px;margin-top:2px;accent-color:var(--ink);}
+
+@media (max-width:640px){
+  .room-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .room-switch a{padding:8px 10px;gap:8px;min-height:60px;}
+  .room-switch img,.room-switch .rs-ph{display:none;}
+  .rs-txt b{font-size:14px;}
+  .rs-nb{margin-left:auto;}
+  .ck-list>li{grid-template-columns:1fr;}
+  .ck-seg{display:flex;}
+  .ck-seg label{flex:1;min-width:0;padding:0 6px;}
+  .ck-extra{grid-template-columns:1fr;}
+  .ck-bar .btn{width:100%;}
+  .ck-head h1{font-size:24px;}
+}
+.rb-more{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:4px 24px;}
+.rb-more li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;}
+.rb-more a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
+.rb-more a i{font-size:18px;}
+.rb-more .muted{font-size:14px;}
+.ck-back{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var(--ink2);font-weight:600;margin:-6px 0 4px;}
+.ck-back i{font-size:20px;}
+.ck-area .card-lead{margin-top:0;}

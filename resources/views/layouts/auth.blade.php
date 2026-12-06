@@ -18,7 +18,7 @@
 <title>@yield('title') · RSYNC</title>
 @include('partials.fonts', ['family' => 'Syne:wght@700;800&family=DM+Sans:wght@400;500;600&family=Inter+Tight:wght@600;800'])
 @stack('head')
-@vite(['resources/css/auth.css', 'resources/js/auth.js'])
+@vite(['resources/css/auth.css', 'resources/js/auth.js', 'resources/js/page.js'])
 </head>
 <body class="page-@yield('page')">
 @if ($__env->hasSection('hero') || $__env->hasSection('photo_only'))

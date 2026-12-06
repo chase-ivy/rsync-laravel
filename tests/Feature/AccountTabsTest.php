@@ -49,10 +49,11 @@ class AccountTabsTest extends TestCase
     public function test_each_role_gets_its_own_tabs_and_top_bar(): void
     {
         $cases = [
-            'tenant' => [['profile', 'details', 'valid-id', 'password'], 'tenant.payments'],
-            'landlord' => [['profile', 'details', 'documents', 'password'], 'landlord.applicants'],
-            'sublessor' => [['profile', 'details', 'documents', 'password'], 'landlord.applicants'],
-            'admin' => [['profile', 'details', 'password'], 'admin.finance'],
+            // Phase A: everyone but admins also gets "Your data" (download, delete).
+            'tenant' => [['profile', 'details', 'valid-id', 'password', 'data'], 'tenant.payments'],
+            'landlord' => [['profile', 'details', 'documents', 'password', 'data'], 'landlord.applicants'],
+            'sublessor' => [['profile', 'details', 'documents', 'password', 'data'], 'landlord.applicants'],
+            'admin' => [['profile', 'details', 'password'], 'admin.verifications'],
         ];
         foreach ($cases as $role => [$tabs, $navRoute]) {
             $html = $this->actingAs($this->user($role . '@gmail.com', $role))->get('/account')->assertOk()
@@ -70,11 +71,12 @@ class AccountTabsTest extends TestCase
                 $this->assertMatchesRegularExpression('~id="tab-' . $t . '" href="' . preg_quote(route('account', ['tab' => $t]), '~') . '" data-tab="' . $t . '"\s+aria-controls="panel-' . $t . '"~', $html);
             }
             $this->assertSame(1, substr_count($html, 'tabindex="0">'), 'one tab in the Tab order');
-            // Landlords and tenants get the shared bar with the bell; admins keep their own bar.
+            // Everyone gets the shared bar (Phase A: admins too); landlords and tenants also get the bell.
+            $this->assertStringContainsString('data-public-nav', $html);
+            $this->assertStringContainsString('<form method="POST" action="' . route('logout') . '"', $html);
             if ($role === 'admin') {
-                $this->assertStringContainsString('class="adm-bar"', $html);
+                $this->assertStringNotContainsString('class="adm-bar"', $html);
                 $this->assertStringNotContainsString('pn-bell', $html);
-                $this->assertStringContainsString('href="' . route('logout') . '"', $html);
             } else {
                 $this->assertStringContainsString('class="pn-bell"', $html);
             }
@@ -182,7 +184,7 @@ class AccountTabsTest extends TestCase
 
     public function test_landlord_documents_tab_lists_every_document(): void
     {
-        $me = $this->user('l@gmail.com', 'landlord', ['business_permit' => 'p.pdf', 'business_permit_uploaded_at' => '2026-11-20 10:00:00']);
+        $me = $this->user('l@gmail.com', 'landlord', ['business_permit' => 'p.pdf', 'business_permit_uploaded_at' => '2026-11-20 10:00:00', 'verified' => false]);
         $html = $this->actingAs($me)->get('/account?tab=documents')->assertOk()
             ->assertSee('Waiting for review.')
             ->assertSee('Still needed: Fire Safety Inspection Certificate (FSIC), Sanitary Permit.')

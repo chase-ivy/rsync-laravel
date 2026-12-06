@@ -12,6 +12,44 @@ document.querySelectorAll('[data-filters]').forEach(form => {
         form.querySelectorAll('input, select').forEach(f => { if (f.name && f.value.trim() === '') f.disabled = true; });
         setTimeout(() => form.querySelectorAll(':disabled').forEach(f => { f.disabled = false; }), 0);   // back button
     });
+
+    // "Use my location": ask in plain words first, then the browser asks for permission.
+    const loc = form.querySelector('[data-locate]');
+    if (loc) {
+        const box = loc.querySelector('[data-locate-box]'), msg = loc.querySelector('[data-locate-msg]');
+        const ask = loc.querySelector('[data-locate-ask]');
+        const [latMin, latMax, lngMin, lngMax] = loc.dataset.bounds.split(',').map(Number);
+        const setNear = (name, lat, lng) => {
+            form.querySelector('input[name="near"]').value = name;
+            form.querySelector('input[name="near_lat"]').value = lat;
+            form.querySelector('input[name="near_lng"]').value = lng;
+        };
+        const showBox = on => { box.hidden = !on; if (ask) ask.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+        ask?.addEventListener('click', () => { msg.textContent = ''; showBox(box.hidden); if (!box.hidden) loc.querySelector('[data-locate-yes]').focus(); });
+        loc.querySelector('[data-locate-no]').addEventListener('click', () => { showBox(false); ask?.focus(); });
+        loc.querySelector('[data-locate-off]')?.addEventListener('click', () => { setNear('', '', ''); form.requestSubmit(); });
+        loc.querySelector('[data-locate-yes]').addEventListener('click', () => {
+            showBox(false);
+            if (!navigator.geolocation) { msg.textContent = 'Your browser cannot share its location. Type a street or barangay in the Keyword box instead.'; return; }
+            msg.textContent = 'Finding your location…';
+            navigator.geolocation.getCurrentPosition(pos => {
+                const lat = pos.coords.latitude, lng = pos.coords.longitude;
+                if (lat < latMin || lat > latMax || lng < lngMin || lng > lngMax) {
+                    msg.textContent = 'You seem to be outside Baguio City. Type a street or barangay in the Keyword box instead.';
+                    return;
+                }
+                setNear('your location', lat.toFixed(3), lng.toFixed(3));   // about 100 m, enough to find nearby rooms
+                const area = form.querySelector('select[name="area"]');
+                if (area) area.value = '';
+                msg.textContent = 'Showing rooms near you…';
+                form.requestSubmit();
+            }, err => {
+                msg.textContent = err && err.code === 1
+                    ? 'Location is turned off for this site. You can allow it in your browser settings, or type a street or barangay instead.'
+                    : 'Could not get your location. Try again, or type a street or barangay instead.';
+            }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+        });
+    }
 });
 
 const browse = document.querySelector('[data-browse]');

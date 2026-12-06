@@ -41,7 +41,7 @@ class LandlordContractTemplateTest extends TestCase
     public function test_page_is_prefilled_with_the_standard_format(): void
     {
         $this->actingAs($this->user('l@gmail.com', 'landlord'))->get('/landlord/contract')->assertOk()
-            ->assertSee('My Contract Format')
+            ->assertSee('Contract format')
             ->assertSee('You are using the standard format')
             ->assertSee(ContractDefaults::TERMS[0])
             ->assertSee(ContractDefaults::HOUSE_RULES[0])

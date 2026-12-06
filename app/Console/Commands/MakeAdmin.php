@@ -33,6 +33,14 @@ class MakeAdmin extends Command
             return self::SUCCESS;
         }
 
+        // A dedicated admin account (security review M8): someone who rents or rents out rooms keeps that role.
+        $hasRooms = $user->ownedRooms()->exists();
+        $hasStays = $user->tenancies()->exists();
+        if ($hasRooms || $hasStays) {
+            $this->error('This account ' . ($hasRooms ? 'owns rooms' : 'has rental contracts') . '. Make a separate account with a new email for the admin.');
+            return self::FAILURE;
+        }
+
         $this->line("Database: " . config('database.connections.' . config('database.default') . '.database'));
         $this->line("User:     {$user->name} <{$user->email}> (now: {$user->role})");
 
@@ -42,6 +50,7 @@ class MakeAdmin extends Command
         }
 
         $user->forceFill(['role' => 'admin'])->save();
+        \App\Models\AdminAuditLog::record(null, 'admin.created', 'user', $user->user_id, "Made {$user->email} an admin (php artisan rsync:make-admin).");
         $this->info("{$user->email} is now an admin. They will see the Admin Dashboard after logging in.");
         if (! $user->hasVerifiedEmail()) {
             $this->warn('Their email is not verified yet, so they can look but not approve anything until they click the email link.');

@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 /**
  * News about a repair (maintenance) request:
  * - NEW: a tenant sent a request, to the room's landlord;
- * - UPDATED: the landlord (or the admin) moved it along or replied, to the tenant.
+ * - UPDATED: the landlord moved it along or replied, to the tenant.
  * The dashboard notice shows the start of the problem the tenant wrote (they wrote it to this landlord);
  * the email never contains it, nor the landlord's reply. Sent through App\Support\RepairNotifier.
  */

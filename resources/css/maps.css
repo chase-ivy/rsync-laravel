@@ -19,7 +19,7 @@
 /* room page card */
 .loc-card { margin-top: 18px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.06); padding: 18px; }
 .loc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.loc-head h4 { font-size: 13px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: .3px; }
+.loc-head h4 { font-size: 13px; font-weight: 600; color: #6b7280;  letter-spacing: .3px; }
 .loc-head a { font-size: 13px; color: #111118; font-weight: 500; text-decoration: none; }
 .loc-head a:hover { text-decoration: underline; }
 

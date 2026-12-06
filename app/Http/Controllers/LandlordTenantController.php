@@ -38,7 +38,7 @@ class LandlordTenantController extends Controller
             ->orderBy('room_name')->orderBy('room_id')
             ->get(['room_id', 'room_name', 'address', 'max_occupants', 'price', 'price_type']);
 
-        $tenancies = $rooms->isEmpty() ? collect() : Tenancy::with('user:user_id,name,email,profile_photo,contact_number,emergency_contact_name,emergency_contact_relationship,emergency_contact_number,social_media_url,valid_id')
+        $tenancies = $rooms->isEmpty() ? collect() : Tenancy::with('checklist', 'user:user_id,name,email,profile_photo,contact_number,emergency_contact_name,emergency_contact_relationship,emergency_contact_number,social_media_url,valid_id')
             ->where('status', 'Active')
             ->whereIn('room_id', $rooms->pluck('room_id'))
             ->get()
@@ -47,12 +47,12 @@ class LandlordTenantController extends Controller
 
         $unread = MessageThread::unreadCounts($me, $tenancies->pluck('tenant_id'), asLandlord: true, kind: MessageThread::TENANCY);
 
-        // Payments the tenant recorded during the stay (shown under More → Payments; the admin confirms them).
-        $payments = $tenancies->isEmpty() ? collect() : \App\Models\Payment::whereIn('user_id', $tenancies->pluck('user_id')->unique())
-            ->where('date', '>=', $tenancies->min(fn ($t) => $t->start_date?->toDateString()) ?? '2000-01-01')
+        // Payments the tenant recorded for THIS contract (payments.tenancy_id), never their payments to another
+        // landlord (security review M6). The landlord confirms them on the Money page.
+        $payments = $tenancies->isEmpty() ? collect() : \App\Models\Payment::whereIn('tenancy_id', $tenancies->pluck('tenant_id'))
             ->orderByDesc('date')->orderByDesc('payment_id')
-            ->get(['payment_id', 'user_id', 'amount', 'date', 'status'])
-            ->groupBy('user_id');
+            ->get(['payment_id', 'user_id', 'tenancy_id', 'amount', 'date', 'status'])
+            ->groupBy('tenancy_id');
 
         $today = now('Asia/Manila')->startOfDay();
         $byRoom = $tenancies->groupBy('room_id');
@@ -66,9 +66,7 @@ class LandlordTenantController extends Controller
                     'stay' => $t->stayStatus($today),
                     'unread' => (int) ($unread[$t->tenant_id] ?? 0),
                     'nextDue' => $t->nextRentDue($today),
-                    'payments' => ($payments[$t->user_id] ?? collect())
-                        ->filter(fn ($p) => $p->date && $t->start_date && $p->date->gte($t->start_date) && (! $t->end_date || $p->date->lte($t->end_date->copy()->addMonth())))
-                        ->values(),
+                    'payments' => ($payments[$t->tenant_id] ?? collect())->values(),
                 ];
             })->values(),
         ]);
@@ -117,6 +115,9 @@ class LandlordTenantController extends Controller
 
         // The transaction answers with an error, or with the new contract.
         $result = DB::transaction(function () use ($room, $tenant, $start, $end, $owner, $applied) {
+            // Lock the tenant first, then the room (fix from Zhoul09's branch): two clicks adding the same person to the
+            // same room at the same moment wait for each other, so the "not twice in one room" rule below holds.
+            $tenant = User::whereKey($tenant->user_id)->lockForUpdate()->first() ?? $tenant;
             $room = Room::whereKey($room->room_id)->lockForUpdate()->first();   // two clicks at once can't overfill the room
             $current = $room->tenancies()->where('status', 'Active')->count();
 
@@ -134,10 +135,21 @@ class LandlordTenantController extends Controller
                 return $this->error('End date must be after start date.');
             }
 
-            // Business rule: a tenant rents one room at a time (checked after the old checks, inside the lock).
-            if ($existing = $tenant->activeTenancy()) {
-                $where = $existing->room_id === $room->room_id ? 'this room' : ($existing->room?->room_name ?? 'another room');
-                return $this->error("{$tenant->name} already has a room ({$where}). Remove them there first.");
+            // Phase B (adviser 1A): a tenant may rent several rooms, but never the same room twice at once
+            // (checked after the old checks, inside the lock).
+            if ($tenant->tenancies()->where('status', 'Active')->where('room_id', $room->room_id)->exists()) {
+                return $this->error("{$tenant->name} already rents this room.");
+            }
+            // The application may have been cancelled or rejected since the page was opened.
+            if (! RoomApplication::whereKey($applied)->where('room_id', $room->room_id)->where('user_id', $tenant->user_id)->where('status', 'Verified')->exists()) {
+                return $this->error('Only people who applied to this room and were verified can be added.');
+            }
+
+            // Legal limits (Phase A): the landlord's contract format must fit this room's rent (RA 9653 advance and
+            // deposit, the late charge cap). Otherwise nobody is added and the landlord is told what to change.
+            $terms = ContractTemplate::termsFor($owner);
+            if ($limits = \App\Support\ContractLimits::check($terms, (float) $room->perPersonRent())) {
+                return $this->error('Your contract format does not fit this room\'s rent: ' . reset($limits) . ' Change it on Contract format first.');
             }
 
             // The contract keeps its own copy of today's rent and the landlord's terms,
@@ -152,7 +164,7 @@ class LandlordTenantController extends Controller
                 'end_date' => $end,
                 'status' => 'Active',
                 'monthly_rent' => $room->perPersonRent(),
-            ] + ContractTemplate::termsFor($owner));
+            ] + \App\Support\ContractDefaults::withDepositFromMonths(ContractTemplate::termsFor($owner), (float) $room->perPersonRent()));   // deposit in months: worked out from this rent
 
             $room->update(['status' => $current + 1 >= $room->max_occupants ? 'Occupied' : 'Available']);
 
@@ -297,6 +309,10 @@ class LandlordTenantController extends Controller
             'unreadTotal' => array_sum($unread),
             'waiting' => $apps->where('status', 'Pending')->count(),
             'slots' => ViewingTime::slots(),
+            // Questions from visitors, with or without an account (the "Ask the landlord" form on a room page).
+            'inquiries' => \App\Models\RoomInquiry::with('room:room_id,room_name')
+                ->whereHas('room', fn ($q) => $q->where('owner_id', $request->user()->user_id))
+                ->latest('id')->limit(20)->get(),
         ]);
     }
 

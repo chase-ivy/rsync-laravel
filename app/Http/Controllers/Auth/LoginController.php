@@ -29,6 +29,9 @@ class LoginController extends Controller
     /** Wrong tries are counted for this long (seconds); a lock starts the count again. */
     public const TRIES_WINDOW = 15 * 60;
 
+    /** Wrong tries from one IP address for ANY email in TRIES_WINDOW before that address must wait (password spraying). */
+    public const MAX_IP_TRIES = 30;
+
     /** GET /login — the sign-in page. */
     public function show(Request $request)
     {
@@ -46,12 +49,22 @@ class LoginController extends Controller
         if (RateLimiter::tooManyAttempts($lockKey, 1)) {
             return $this->locked($request, $email, RateLimiter::availableIn($lockKey));
         }
+        // Too many wrong tries from this address across all emails (security review M4).
+        $ipKey = 'login-ip:' . $request->ip();
+        if (RateLimiter::tooManyAttempts($ipKey, self::MAX_IP_TRIES)) {
+            return $this->locked($request, $email, RateLimiter::availableIn($ipKey));
+        }
 
         // Legacy MariaDB matched emails case-insensitively; keep that on PostgreSQL.
         $user = User::whereRaw('LOWER(email) = LOWER(?)', [$email])->first();
 
-        if (! $user || ! Hash::check($password, $user->password)) {
+        // No such account: still check a password hash, so the answer takes as long as for a real account
+        // and the timing does not tell who has an account (security review M3).
+        $ok = $user ? Hash::check($password, $user->password) : (Hash::check($password, self::dummyHash()) && false);
+
+        if (! $ok) {
             RateLimiter::hit($triesKey, self::TRIES_WINDOW);
+            RateLimiter::hit($ipKey, self::TRIES_WINDOW);
 
             if (RateLimiter::attempts($triesKey) >= self::MAX_TRIES) {
                 // 5th wrong try: lock this email on this device for a full minute.
@@ -72,8 +85,17 @@ class LoginController extends Controller
         RateLimiter::clear($triesKey);
         RateLimiter::clear($lockKey);
 
+        // Suspended by an admin (ported from feature/lease-admin-update): the right password still does not log in.
+        if ($user->account_suspended_at) {
+            return $this->page($request, null, [
+                'email' => $email,
+                'loginError' => 'This account is suspended. Contact RSYNC support if you think this is a mistake.',
+            ]);
+        }
+
         // "Keep me logged in": Laravel sets a long-lived cookie tied to users.remember_token.
-        Auth::login($user, $request->boolean('remember'));
+        // Not for admins (security review M8): an admin session ends when the browser closes.
+        Auth::login($user, $request->boolean('remember') && $user->role !== 'admin');
 
         // Security fix (S8): new session ID after login, prevents session fixation.
         $request->session()->regenerate();
@@ -120,7 +142,23 @@ class LoginController extends Controller
         return ['login-tries:' . $key, 'login-lock:' . $key];
     }
 
-    /** GET or POST /logout — same as logout.php: end the session, go to login. */
+    /** A fixed bcrypt hash to compare against when the email has no account (same work, same timing). */
+    private static function dummyHash(): string
+    {
+        return Cache::rememberForever('login-dummy-hash', fn () => Hash::make(Str::random(32)));
+    }
+
+    /** GET /logout — old links and bookmarks: a small page with the Log out button (logging out needs a form). */
+    public function confirmLogout(Request $request)
+    {
+        if (! $request->user()) {
+            return redirect()->route('login');
+        }
+
+        return view('auth.logout');
+    }
+
+    /** POST /logout — same as logout.php: end the session, go to login. */
     public function logout(Request $request)
     {
         Auth::logout();

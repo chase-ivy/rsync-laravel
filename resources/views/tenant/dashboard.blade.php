@@ -3,10 +3,7 @@
 @section('title', 'My room · RSYNC')
 
 {{-- Old links (notices saved before the tenant pages were split) end in #payments, #maintenance or #applications:
-     go straight to the page they mean, keeping ?chat= (resources/js/tenant-dashboard.js does the same later). --}}
-@section('head')
-<script>(function(){var m={payments:@json(route('tenant.payments')),maintenance:@json(route('tenant.repairs')),repairs:@json(route('tenant.repairs')),applications:@json(route('tenant.applications'))};var h=location.hash.slice(1);if(Object.prototype.hasOwnProperty.call(m,h)){location.replace(m[h]+location.search);}})();</script>
-@endsection
+     resources/js/tenant-dashboard.js sends them to the page they mean, keeping ?chat= (no inline script: Phase B CSP). --}}
 
 @php
     $me = auth()->user();
@@ -20,6 +17,9 @@
     <div class="hello">
         <h1>Hi, {{ $firstName }}</h1>
     </div>
+
+    {{-- Phase B (adviser 1A): 2 or more rooms get a row of room buttons, each with its own to-do count. --}}
+    @include('tenant.partials.room-switch', ['rooms' => $allBookings, 'route' => 'tenant.dashboard', 'allRooms' => false])
 
     @include('tenant.partials.flash')
 
@@ -36,17 +36,21 @@
                 $stayNote = $stay['state'] === 'upcoming' ? $stay['words'] : $left . ' ' . ($left === 1 ? 'day' : 'days') . ' left';
                 $room = $b->room;
                 $landlord = $room->owner?->name ?? 'The landlord';
+                $landlordFirst = \App\Support\TenantRooms::landlordFirst($b, '');
+                $roomQuery = $allBookings->count() > 1 ? ['room' => $b->tenant_id] : [];
+                $checklist = $b->checklist;
             @endphp
             <article class="rb t-room" aria-labelledby="room-{{ $b->tenant_id }}-h">
                 <div class="rb-top">
                     @if ($room->cover_image)
-                        <img src="{{ \App\Support\RoomPhotos::url($room->cover_image) }}" alt="" width="120" height="84" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'rb-nophoto',textContent:'No photo'}))">
+                        <img src="{{ \App\Support\RoomPhotos::url($room->cover_image) }}" alt="" width="120" height="84" loading="lazy" decoding="async" data-broken-text="No photo" data-broken-class="rb-nophoto">
                     @else
                         <span class="rb-nophoto">No photo</span>
                     @endif
                     <div class="rb-id">
                         <h2 id="room-{{ $b->tenant_id }}-h">{{ $room->room_name }}</h2>
                         @if ($room->address)<p class="addr"><i class="bx bx-map" aria-hidden="true"></i><span>{{ $room->address }}</span></p>@endif
+                        <p class="addr"><i class="bx bx-user" aria-hidden="true"></i><span>Landlord: {{ $landlord }}</span></p>
                     </div>
                     <span class="dot {{ $stay['state'] === 'upcoming' ? 'up' : 'av' }}">{{ $stay['state'] === 'upcoming' ? 'Starts soon' : 'Renting now' }}</span>
                 </div>
@@ -71,12 +75,22 @@
                     @include('partials.chat-button', [
                         'chatApp' => 't' . $b->tenant_id, 'chatName' => $landlord, 'chatRoom' => $room->room_name,
                         'chatUnread' => (int) ($unreadTenancy[$b->tenant_id] ?? 0),
-                        'chatLabel' => 'Message landlord', 'chatSr' => 'about ' . $room->room_name,
+                        'chatLabel' => $landlordFirst !== '' ? 'Message ' . $landlordFirst : 'Message landlord', 'chatSr' => 'about ' . $room->room_name,
                         'chatClass' => 'btn btn-dark',
                     ])
                     <a class="btn btn-line" href="{{ route('contracts.show', $b->tenant_id) }}"><i class="bx bx-file" aria-hidden="true"></i>View contract</a>
-                    <a class="btn btn-line" href="{{ route('tenant.repairs') }}#repair-form"><i class="bx bx-wrench" aria-hidden="true"></i>Ask for a repair</a>
+                    <a class="btn btn-line" href="{{ route('tenant.repairs', $roomQuery) }}#repair-form"><i class="bx bx-wrench" aria-hidden="true"></i>Ask for a repair</a>
                 </div>
+                {{-- Phase B: the move-in check (item 5) and the rating link, under the buttons instead of between the address lines. --}}
+                <ul class="rb-more">
+                    <li><a href="{{ route('checklists.show', $b->tenant_id) }}"><i class="bx bx-list-check" aria-hidden="true"></i>Move-in checklist</a>
+                        <span class="muted">{{ match (true) {
+                            $checklist?->acknowledged_at !== null => 'Sent and acknowledged',
+                            $checklist?->submitted_at !== null => 'Sent, waiting for ' . ($landlordFirst ?: 'your landlord'),
+                            default => 'Not sent yet',
+                        } }}</span></li>
+                    <li><a href="{{ route('rooms.show', $room->room_id) }}#reviews"><i class="bx bx-star" aria-hidden="true"></i>Rate your room and landlord</a></li>
+                </ul>
             </article>
         @empty
             <section class="card t-none" aria-labelledby="none-h">
@@ -107,7 +121,7 @@
         </div>
 
         <section class="card todo" aria-labelledby="todo-h">
-            <h2 id="todo-h">Needs your attention</h2>
+            <h2 id="todo-h">{{ $allBookings->count() > 1 ? 'Needs your attention for this room' : 'Needs your attention' }}</h2>
             @if ($attention)
                 <ul class="todo-list">
                     @foreach ($attention as $item)

@@ -70,11 +70,12 @@ if (bar) {
     // A link to a #section of the page we are on (e.g. "For landlords" on the home page) closes the Menu.
     bar.querySelectorAll('.pn-sheet a, .pn-pop a').forEach(a => a.addEventListener('click', () => close(false)));
 
-    // A dropdown (not modal) closes when the focus moves on past it.
+    // A dropdown (not modal: the Repairs menu, the account menu, the bell on laptops) closes when the focus moves
+    // on past it, so Tab never leaves an open menu behind (QA D8). The phone Menu sheet keeps the focus inside instead.
     document.addEventListener('focusin', e => {
         if (!openBtn) return;
         const panel = panelOf(openBtn);
-        if (panel.getAttribute('aria-modal') === 'true' || !panel.hasAttribute('data-pn-adaptive')) return;
+        if (panel.getAttribute('aria-modal') === 'true') return;
         if (!panel.contains(e.target) && !openBtn.contains(e.target)) close(false);
     });
 

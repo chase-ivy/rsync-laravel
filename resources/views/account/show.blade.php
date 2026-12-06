@@ -49,6 +49,11 @@
         $tabs['valid-id'] = ['Valid ID', 'bx-credit-card-front'];
     }
     $tabs['password'] = ['Password', 'bx-lock-alt'];
+    // Phase A (Data Privacy Act): download my data, ask for the account to be deleted. Not for admins.
+    if (! $isAdmin) {
+        $tabs['data'] = ['Your data', 'bx-shield-quarter'];
+    }
+    $deletion = $isAdmin ? null : \App\Models\AccountDeletionRequest::where('user_id', $user->user_id)->latest('id')->first();
 
     // Which tab is open: the one whose form has errors, the one just sent, the one asked for, or Profile.
     $errTab = match (true) {
@@ -67,12 +72,7 @@
 @endphp
 
 @section('content')
-@if ($isAdmin)
-    <a class="pn-skip" href="#main">Skip to content</a>
-    <div class="adm-bar">@include('partials.admin-nav')</div>
-@else
-    @include('partials.public-nav', ['skipTo' => 'main'])
-@endif
+@include('partials.public-nav', ['skipTo' => 'main'])
 
 <main id="main" class="wrap acc" tabindex="-1">
     <div class="page-head acc-head">
@@ -80,9 +80,6 @@
             <h1>Account</h1>
             <p class="summary">{{ $user->name }} · {{ ucfirst($user->role) }}</p>
         </div>
-        @if ($isAdmin)
-            <a class="btn btn-line" href="{{ route('logout') }}"><i class="bx bx-log-out" aria-hidden="true"></i>Log out</a>
-        @endif
     </div>
 
     @if ($msg)
@@ -258,6 +255,10 @@
                 <p><b>{{ $boxTitle }}</b> {{ $boxText }}@if ($missingDocs) Still needed: {{ implode(', ', $missingDocs) }}.@endif</p>
             </div>
 
+            @if ($user->canListRooms())
+            <p class="status-box warn" id="reupload-warning"><i class="bx bx-error" aria-hidden="true"></i><span><b>Before you upload a new file:</b> your approval goes back to "Waiting for review", and tenants cannot see or apply to your rooms until an admin checks the new file.</span></p>
+            @endif
+
             <ul class="docs">
             @foreach (\App\Models\User::OWNER_DOCUMENTS as $key => $doc)
                 @php
@@ -294,7 +295,7 @@
                 </li>
             @endforeach
             </ul>
-            <p class="hint">JPG, PNG, WEBP or PDF, up to 5 MB each. Only you and the RSYNC admins can see these files. Uploading a new file sends your account for review again.</p>
+            <p class="hint">JPG, PNG, WEBP or PDF, up to 5 MB each. Only you and the RSYNC admins can see these files. Uploading a new file sends your account for review again, and your rooms are hidden from tenants until it is approved.</p>
             @endif
         </section>
         @endif
@@ -334,7 +335,7 @@
                     @if ($vi->has('valid_id'))<p class="f-err doc-err" id="err-valid_id">{{ $vi->first('valid_id') }}</p>@endif
                 </li>
             </ul>
-            <p class="hint">JPG, PNG, WEBP or PDF, up to 5 MB. Only you, your landlord and the RSYNC admins can see this file.</p>
+            <p class="hint">JPG, PNG, WEBP or PDF, up to 5 MB. Only you and your landlord (or a landlord you applied to) can see this file. RSYNC admins cannot.</p>
             @endif
         </section>
         @endif
@@ -366,10 +367,53 @@
                 </div>
             </form>
         </section>
+
+        @if (isset($tabs['data']))
+        {{-- ── Your data (Data Privacy Act): download, delete ── --}}
+        <section class="tab-body" role="tabpanel" id="panel-data" aria-labelledby="tab-data" tabindex="0" @if ($tab !== 'data') hidden @endif>
+            <h2>Your data</h2>
+            <p class="hint">What we keep about you, why, and for how long is in the <a href="{{ route('privacy') }}">Privacy notice</a>.
+                @if ($user->consented_at) You agreed to the Terms and the Privacy notice on {{ $user->consented_at->copy()->setTimezone('Asia/Manila')->format('M j, Y') }}.@endif</p>
+
+            <div class="data-block">
+                <h3>Download my data</h3>
+                <p>One file (JSON) with your profile, applications, contracts, payments, bills, repair requests, the messages you sent and your reviews.</p>
+                <a class="btn btn-line" href="{{ route('account.data') }}"><i class="bx bx-download" aria-hidden="true"></i>Download my data</a>
+            </div>
+
+            <div class="data-block" id="delete-account">
+                <h3>Delete my account</h3>
+                @if ($deletion && $deletion->status === \App\Models\AccountDeletionRequest::PENDING)
+                    <p class="data-state" role="status"><i class="bx bx-time-five" aria-hidden="true"></i>You asked on {{ $deletion->requested_at?->copy()->setTimezone('Asia/Manila')->format('M j, Y') }}. An admin will act on it within 15 days.</p>
+                    <form method="POST" action="{{ route('account.deletion.cancel') }}">
+                        @csrf
+                        <button type="submit" class="btn btn-line">Cancel my request</button>
+                    </form>
+                @else
+                    @if ($deletion && $deletion->status === \App\Models\AccountDeletionRequest::REFUSED)
+                        <p class="data-state"><i class="bx bx-info-circle" aria-hidden="true"></i>Your last request was not carried out. Reason: {{ $deletion->decision_note }}</p>
+                    @endif
+                    <p>An admin deletes your name, contact details, birthday, emergency contact, ID, documents and photos, and closes your account.
+                        Contracts, payments and bills stay, with your name replaced, because {{ $isOwner ? 'you and your tenants' : 'your landlord' }} must keep them for a time (see the Privacy notice).
+                        If you still have a running contract, it has to end first.</p>
+                    <form method="POST" action="{{ route('account.deletion') }}" class="data-form">
+                        @csrf
+                        <div class="field">
+                            <label for="del_reason">Why are you leaving? (optional)</label>
+                            <textarea id="del_reason" name="reason" rows="2" maxlength="500"></textarea>
+                        </div>
+                        <label class="data-check"><input type="checkbox" name="confirm" value="1" required> I want my RSYNC account deleted.</label>
+                        <button type="submit" class="btn btn-danger">Request account deletion</button>
+                    </form>
+                @endif
+            </div>
+        </section>
+        @endif
     </div>
 </main>
 <footer class="ft">
     <div class="foot-logo">RS<em>Y</em>NC</div>
+    @include('partials.legal-links')
     <p>© 2026 RSYNC. All rights reserved.</p>
 </footer>
 @endsection

@@ -25,6 +25,7 @@ class Transaction extends Model
         'date',
         'status',
         'user_id',
+        'tenancy_id',   // the contract it belongs to (ported from feature/lease-admin-update)
     ];
 
     /** Choices for "Record Transaction" (the first two are the types already in the old data). */
@@ -34,12 +35,19 @@ class Transaction extends Model
     {
         return [
             'user_id' => 'integer',
+            'tenancy_id' => 'integer',
             'amount' => 'decimal:2',
             'date' => 'date:Y-m-d',
         ];
     }
 
     /** The tenant this transaction belongs to (empty for the old imported rows). */
+    /** The contract this record belongs to (null for older records that could not be matched). */
+    public function tenancy(): BelongsTo
+    {
+        return $this->belongsTo(Tenancy::class, 'tenancy_id', 'tenant_id');
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');

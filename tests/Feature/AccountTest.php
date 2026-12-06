@@ -157,7 +157,7 @@ class AccountTest extends TestCase
         $room = \App\Models\Room::create(['owner_id' => $landlord->user_id, 'room_name' => 'Room 201', 'price' => 4500, 'max_occupants' => 2]);
 
         $this->get($url)->assertOk();                                                     // the tenant
-        $this->actingAs($this->user('a@gmail.com', 'admin'))->get($url)->assertOk();     // an admin
+        $this->actingAs($this->user('a@gmail.com', 'admin'))->get($url)->assertForbidden();   // Phase A: admins never see tenants' IDs
         $this->actingAs($landlord)->get($url)->assertForbidden();                         // not their tenant yet
         \App\Models\RoomApplication::create(['user_id' => $tenant->user_id, 'room_id' => $room->room_id, 'status' => 'Pending', 'applied_at' => now()]);
         $this->actingAs($landlord)->get($url)->assertOk();                                // applied to their room

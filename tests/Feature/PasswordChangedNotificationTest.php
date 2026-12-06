@@ -58,8 +58,11 @@ class PasswordChangedNotificationTest extends TestCase
     public function test_forgot_password_reset_sends_the_email(): void
     {
         $user = $this->user();
+        $otp = '';   // the database keeps only a hash of the code (Phase A): read it from the email
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSent::class, function ($e) use (&$otp) {
+            preg_match('/code is: (\d{6})/', (string) $e->message->getTextBody(), $m) && $otp = $m[1];
+        });
         $this->post('/forgot-password', ['email' => 'kobe@gmail.com']);
-        $otp = PasswordReset::latest('id')->value('otp');
         $this->post('/verify-otp', ['otp' => $otp])->assertRedirect(route('password.reset'));
 
         Notification::fake();   // after the OTP email, so only the confirmation is counted

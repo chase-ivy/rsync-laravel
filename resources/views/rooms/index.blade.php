@@ -13,12 +13,13 @@
 @endsection
 
 @section('content')
-@include('partials.public-nav')
+@include('partials.public-nav', ['skipTo' => 'main'])
+<main id="main">
 
 <header class="page-hero">
     <div class="page-hero-inner">
         <div class="page-hero-text">
-            <h1>All Rooms</h1>
+            <h1>All rooms</h1>
             <p>Boarding houses and bed spaces in Baguio City</p>
         </div>
         @include('partials.room-filters', ['action' => route('rooms.index')])
@@ -29,5 +30,6 @@
     'baseUrl' => route('rooms.index'),
 ])
 
+</main>
 @include('partials.public-footer')
 @endsection

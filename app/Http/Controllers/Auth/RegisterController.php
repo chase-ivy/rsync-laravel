@@ -60,7 +60,10 @@ class RegisterController extends Controller
             'role' => ['required', 'in:tenant,landlord,sublessor'],
             // Landlords and sublessors must pick a plan; tenants don't have one.
             'plan' => ['required_if:role,landlord,sublessor', 'nullable', 'in:' . implode(',', self::PLANS)],
+            // Data Privacy Act: a box the person ticks themselves (never ticked for them).
+            'agree' => ['accepted'],
         ], [
+            'agree.accepted' => 'Please tick the box to agree to the Terms and conditions and the Privacy notice.',
             'email.required' => 'Please enter your email.',
             'email.email' => 'Please enter a valid email address.',
             'role.required' => 'Please choose: looking for a room, or renting out rooms.',
@@ -72,9 +75,13 @@ class RegisterController extends Controller
 
         $email = (string) $request->input('email');
 
-        // Same message as legacy; case-insensitive like the old MariaDB database.
-        if (User::whereRaw('LOWER(email) = LOWER(?)', [$email])->exists()) {
-            return $page('Email already exists.', 'email');
+        // The email already has an account: say the same thing as for a new account, so this form cannot be used
+        // to find out who uses RSYNC (security review M3). The owner of the email gets a short note instead.
+        $existing = User::whereRaw('LOWER(email) = LOWER(?)', [$email])->first();
+        if ($existing) {
+            $this->tellOwner($existing);
+
+            return $this->done();
         }
 
         try {
@@ -83,16 +90,49 @@ class RegisterController extends Controller
                 'password' => Hash::make((string) $request->input('password')),
                 'role' => $role,
             ]);
+            // What they agreed to, and when (Terms and conditions + Privacy notice, config/privacy.php).
+            $user->forceFill(['consented_at' => now(), 'consent_version' => (string) config('privacy.notice_version')])->save();
         } catch (QueryException $e) {
             report($e);
             return $page('Something went wrong. Please try again.');
         }
 
+        // Landlords and sublessors: the plan they picked is saved (Subscription, with the free trial).
+        if (in_array($role, ['landlord', 'sublessor'], true)) {
+            try {
+                \App\Models\Subscription::startFromSignUp($user, (string) \App\Models\Subscription::keyFromName($plan));
+            } catch (\Throwable $e) {
+                report($e);   // the account exists; the plan can still be chosen on the Subscription page
+            }
+        }
+
         // Laravel sends the email-verification link when this event fires (Part C3).
         event(new Registered($user));
 
+        return $this->done();
+    }
+
+    /** The same answer for a new account and for an email that already has one. */
+    private function done()
+    {
         return redirect()->to(route('login') . '?registered=1')
-            ->with('status', 'Account created! We sent a verification link to your email.');
+            ->with('status', 'Thank you. We sent an email to that address. Open it to verify your email, then log in.');
+    }
+
+    /** Someone tried to sign up with an email that has an account: tell its owner (at most once every 10 minutes). */
+    private function tellOwner(User $user): void
+    {
+        if (! \Illuminate\Support\Facades\Cache::add('signup-exists:' . $user->user_id, true, now()->addMinutes(10))) {
+            return;
+        }
+        $email = $user->email;
+        $login = route('login');
+        $reset = route('password.request');
+        \Illuminate\Support\defer(fn () => rescue(fn () => \Illuminate\Support\Facades\Mail::raw(
+            "Hello,\n\nSomeone tried to create a new RSYNC account with this email address. You already have an account.\n\n"
+            . "Log in: {$login}\nForgot your password? {$reset}\n\nIf this was not you, you can ignore this email. Nothing was changed.\n\nRSYNC",
+            fn ($m) => $m->to($email)->subject('RSYNC: you already have an account')
+        )));
     }
 
     /** Returns the role if someone can sign up as it, otherwise ''. */

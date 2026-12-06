@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Admin\AdminTenantController;
 use App\Models\ContractTemplate;
 use App\Models\Room;
 use App\Models\Tenancy;
 use App\Notifications\ContractNotice;
 use App\Support\ContractNotifier;
 use App\Support\ContractDefaults;
+use App\Support\ContractLimits;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -23,6 +24,26 @@ use Illuminate\View\View;
  */
 class LandlordContractController extends Controller
 {
+    /** GET /landlord/contracts — every contract of rooms I own, newest first (ported from repair-reports/contracts). */
+    public function index(Request $request): View
+    {
+        $ownerId = $request->user()->user_id;
+        $own = fn () => Tenancy::whereHas('room', fn ($q) => $q->where('owner_id', $ownerId));
+        $contracts = $own()->with(['user:user_id,name,email,profile_photo', 'room:room_id,owner_id,room_name,address'])
+            ->orderByRaw("CASE status WHEN 'Active' THEN 0 ELSE 1 END")
+            ->orderByDesc('start_date')->orderByDesc('tenant_id')
+            ->paginate(15)->withQueryString();
+
+        $counts = [
+            'all' => $own()->count(),
+            'active' => $own()->where('status', 'Active')->count(),
+            'terminated' => $own()->where('status', 'Left')->count(),
+            'pending' => $own()->where('status', 'Active')->whereNull('accepted_at')->count(),
+        ];
+
+        return view('landlord.contracts', compact('contracts', 'counts'));
+    }
+
     /** GET /landlord/contract — my contract template (the standard format until I save my own). */
     public function template(Request $request): View
     {
@@ -35,6 +56,9 @@ class LandlordContractController extends Controller
 
         return view('landlord.contract', [
             'terms' => $terms,
+            'coverage' => ContractLimits::coveredRooms($user),
+            // Per-person rent of each room, for the checks shown while choosing (resources/js/contract-format.js).
+            'rents' => $user->ownedRooms()->get(['room_id', 'price', 'price_type', 'max_occupants'])->map(fn ($r) => (float) $r->perPersonRent())->all(),
             'hasTemplate' => (bool) $template,
             'standard' => $standard,
             'savedAt' => $template?->updated_at,
@@ -46,6 +70,10 @@ class LandlordContractController extends Controller
     public function saveTemplate(Request $request): RedirectResponse
     {
         $data = $this->validateTerms($request);
+        // Legal limits (RA 9653 advance and deposit, late charge cap), against each of the landlord's rooms.
+        if ($errors = ContractLimits::forTemplate($data, $request->user())) {
+            throw ValidationException::withMessages($errors);
+        }
 
         ContractTemplate::updateOrCreate(['user_id' => $request->user()->user_id], $data);
 
@@ -94,7 +122,7 @@ class LandlordContractController extends Controller
 
         return view('landlord.contract-edit', [
             'contract' => $tenancy,
-            'code' => AdminTenantController::code($tenancy->tenant_id),
+            'code' => Tenancy::code($tenancy->tenant_id),
             'terms' => $terms,
             'standard' => $request->boolean('standard'),
         ]);
@@ -121,8 +149,12 @@ class LandlordContractController extends Controller
             'end_date.after' => 'The end date must be after the start date (' . Carbon::parse($start)->format('M j, Y') . ').',
         ]);
         $data = $this->validateTerms($request);
-        $new = $data + [
-            'monthly_rent' => round((float) $extra['monthly_rent'], 2),
+        $rent = round((float) $extra['monthly_rent'], 2);
+        if ($errors = ContractLimits::check($data, $rent)) {
+            throw ValidationException::withMessages($errors);
+        }
+        $new = ContractDefaults::withDepositFromMonths($data, $rent) + [
+            'monthly_rent' => $rent,
             'end_date' => $extra['end_date'],
         ];
 
@@ -133,14 +165,14 @@ class LandlordContractController extends Controller
 
         $tenancy->update($new + ['terms_updated_at' => now()]
             // A changed contract must be accepted again by the tenant.
-            + ($changed ? ['accepted_at' => null, 'accepted_ip' => null] : []));
+            + ($changed ? array_fill_keys(Tenancy::ACCEPTANCE_COLUMNS, null) : []));
 
         // Optional: use these terms for my future contracts too.
         if ($request->boolean('save_as_default')) {
             ContractTemplate::updateOrCreate(['user_id' => $request->user()->user_id], $data);
         }
 
-        $code = AdminTenantController::code($tenancy->tenant_id);
+        $code = Tenancy::code($tenancy->tenant_id);
         if (! $changed) {
             return redirect()->route('landlord.tenants')
                 ->with('msg', "Contract {$code} was saved. Nothing in the agreement changed, so the tenant was not notified.");
@@ -175,6 +207,17 @@ class LandlordContractController extends Controller
             'utilities_note' => ['nullable', 'string', 'max:255'],
             'terms' => ['nullable', 'string', 'max:' . ContractDefaults::MAX_CHARS, $lineLimit],
             'house_rules' => ['nullable', 'string', 'max:' . ContractDefaults::MAX_CHARS, $lineLimit],
+            // Long-term controls (feature/lease-admin-update). Optional: older forms do not send them.
+            'deposit_months' => ['nullable', 'integer', Rule::in(ContractDefaults::MONTH_CHOICES)],
+            'early_payment_days' => ['nullable', 'integer', Rule::in(ContractDefaults::EARLY_DAYS)],
+            'grace_period_days' => ['nullable', 'integer', Rule::in(ContractDefaults::GRACE_DAYS)],
+            'late_fee_type' => ['nullable', 'string', Rule::in(array_keys(ContractDefaults::LATE_FEE_TYPES))],
+            'late_fee_value' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'deposit_return_days' => ['nullable', 'integer', Rule::in(ContractDefaults::DEPOSIT_RETURN_DAYS)],
+            'termination_notice_days' => ['nullable', 'integer', Rule::in(ContractDefaults::NOTICE_CHOICES)],
+            // Repair terms (repair-reports/contracts): one box per section.
+            'repair_terms' => ['nullable', 'array'],
+            'repair_terms.*' => ['nullable', 'string', 'max:' . ContractDefaults::MAX_CHARS, $lineLimit],
         ], [
             'repairs_policy.required' => 'Please choose who pays for repairs and damages.',
             'repairs_policy.in' => 'Please choose one of the options for repairs and damages.',
@@ -187,9 +230,35 @@ class LandlordContractController extends Controller
             'utilities_note.max' => 'Please keep the utilities note to 255 characters or fewer.',
             'terms.max' => 'Please keep the terms to ' . ContractDefaults::MAX_CHARS . ' characters or fewer.',
             'house_rules.max' => 'Please keep the house rules to ' . ContractDefaults::MAX_CHARS . ' characters or fewer.',
+            'deposit_months.in' => 'Please choose the deposit from the list.',
+            'early_payment_days.in' => 'Please choose how early rent may be paid from the list.',
+            'grace_period_days.in' => 'Please choose the grace period from the list.',
+            'late_fee_type.in' => 'Please choose no late charge, a fixed amount, or a percent.',
+            'late_fee_value.numeric' => 'The late charge must be a number.',
+            'late_fee_value.min' => 'The late charge cannot be negative.',
+            'deposit_return_days.in' => 'Please choose when the deposit is returned from the list.',
+            'termination_notice_days.in' => 'Please choose the notice period from the list.',
+            'repair_terms.*.max' => 'Please keep each repair section to ' . ContractDefaults::MAX_CHARS . ' characters or fewer.',
         ]);
 
+        $lateType = $data['late_fee_type'] ?? null;
+        $lateValue = $lateType === null || $lateType === 'none' ? ($lateType === 'none' ? 0.0 : null) : round((float) ($data['late_fee_value'] ?? 0), 2);
+        if (in_array($lateType, ['fixed', 'percent'], true) && $lateValue <= 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['late_fee_value' => 'Enter the late charge, or choose no late charge.']);
+        }
+        if ($lateType === 'percent' && $lateValue > 100) {
+            throw ValidationException::withMessages(['late_fee_value' => 'A late charge cannot be more than 100% of the rent.']);
+        }
+
         $note = trim((string) ($data['utilities_note'] ?? ''));
+        $int = fn (string $k) => isset($data[$k]) && $data[$k] !== '' ? (int) $data[$k] : null;
+        // Repair sections: only the ones the form sent change; the others keep the standard wording.
+        $repair = ContractDefaults::REPAIR_TERMS;
+        foreach (array_keys(ContractDefaults::REPAIR_TERMS) as $key) {
+            if (is_array($data['repair_terms'] ?? null) && array_key_exists($key, $data['repair_terms'])) {
+                $repair[$key] = ContractDefaults::toLines($data['repair_terms'][$key] ?? '');
+            }
+        }
 
         return [
             'repairs_policy' => $data['repairs_policy'],
@@ -198,6 +267,14 @@ class LandlordContractController extends Controller
             'utilities_note' => $note !== '' ? $note : null,
             'terms' => ContractDefaults::toLines($data['terms'] ?? ''),
             'house_rules' => ContractDefaults::toLines($data['house_rules'] ?? ''),
+            'deposit_months' => $int('deposit_months'),
+            'early_payment_days' => $int('early_payment_days'),
+            'grace_period_days' => $int('grace_period_days'),
+            'late_fee_type' => $lateType,
+            'late_fee_value' => $lateValue,
+            'deposit_return_days' => $int('deposit_return_days'),
+            'termination_notice_days' => $int('termination_notice_days'),
+            'repair_terms' => $repair,
         ];
     }
 
@@ -215,6 +292,14 @@ class LandlordContractController extends Controller
             'utilities_note' => filled($t['utilities_note'] ?? null) ? (string) $t['utilities_note'] : null,
             'terms' => array_values((array) ($t['terms'] ?? [])),
             'house_rules' => array_values((array) ($t['house_rules'] ?? [])),
+            'deposit_months' => isset($t['deposit_months']) ? (int) $t['deposit_months'] : null,
+            'early_payment_days' => isset($t['early_payment_days']) ? (int) $t['early_payment_days'] : null,
+            'grace_period_days' => isset($t['grace_period_days']) ? (int) $t['grace_period_days'] : null,
+            'late_fee_type' => $t['late_fee_type'] ?? null,
+            'late_fee_value' => $money($t['late_fee_value'] ?? null),
+            'deposit_return_days' => isset($t['deposit_return_days']) ? (int) $t['deposit_return_days'] : null,
+            'termination_notice_days' => isset($t['termination_notice_days']) ? (int) $t['termination_notice_days'] : null,
+            'repair_terms' => ContractDefaults::repairTerms($t['repair_terms'] ?? null),
         ];
     }
 

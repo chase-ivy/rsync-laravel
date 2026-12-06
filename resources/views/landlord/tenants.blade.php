@@ -25,7 +25,7 @@ data-url-remove="{{ route('landlord.tenants.remove') }}"
         return ($start->year === $end->year ? $start->format('M j') : $start->format('M j, Y')) . ' – ' . $end->format('M j, Y');
     };
     $stayChip = ['upcoming' => 'info', 'active' => 'ok', 'ending' => 'due', 'ended' => 'late'];
-    // Rent: the contract's payment status as the admin keeps it (Registered / Paid / On-Time / Delayed).
+    // Rent: the contract's payment status (Registered / Paid / On-Time / Delayed). Admins can no longer change it.
     $rentChip = ['Paid' => 'ok', 'On-Time' => 'ok', 'Delayed' => 'late', 'Registered' => 'off'];
     $rentWord = ['On-Time' => 'On time'];
     $tel = fn (?string $n) => 'tel:' . preg_replace('/[^0-9+]/', '', (string) $n);
@@ -100,6 +100,10 @@ data-url-remove="{{ route('landlord.tenants.remove') }}"
                         <small>Stay</small>
                         <span>{{ $dates($t->start_date, $t->end_date) }}</span>
                         <span class="st {{ $stayChip[$r->stay['state']] }}">{{ $r->stay['words'] }}</span>
+                        @if ($t->termination_requested_at)
+                            {{-- Ending early (App\Support\Terminations): who asked, and what is needed. --}}
+                            <a class="tg-end" href="{{ route('contracts.show', $id) }}#ending">{{ \App\Support\Terminations::isAgreed($t) ? 'Ends early on ' . $t->termination_end_date?->format('M j') : ($t->termination_requested_by === 'tenant' ? 'Asked to end on ' . $t->termination_end_date?->format('M j') . ': confirm' : 'You asked to end on ' . $t->termination_end_date?->format('M j')) }}</a>
+                        @endif
                     </div>
                     <div class="tg-cell">
                         <small>Rent</small>
@@ -112,8 +116,15 @@ data-url-remove="{{ route('landlord.tenants.remove') }}"
                         @if ($t->isAccepted())
                             <span class="st ok" title="Accepted on {{ $t->acceptedAtText() }}">Accepted</span>
                         @else
-                            <span class="st due" title="Waiting for the tenant to accept">Not accepted yet</span>
+                            <span class="st due" title="Waiting for the tenant to accept">Waiting for {{ $first }}</span>
                         @endif
+                        {{-- Phase B: the move-in checklist (the tenant sends it, the landlord acknowledges it). --}}
+                        @php $ck = $t->checklist; @endphp
+                        <a class="tg-end" href="{{ route('checklists.show', $id) }}">{{ match (true) {
+                            $ck?->acknowledged_at !== null => 'Checklist: done',
+                            $ck?->submitted_at !== null => 'Checklist: acknowledge it',
+                            default => 'Checklist: not sent yet',
+                        } }}<span class="sr"> for {{ $name }}</span></a>
                     </div>
                     <div class="tg-act">
                         @include('partials.chat-button', [
@@ -126,6 +137,7 @@ data-url-remove="{{ route('landlord.tenants.remove') }}"
                                 <button type="button" data-info="pay-{{ $id }}" data-info-title="Payments from {{ $first }}"><i class="bx bx-wallet" aria-hidden="true"></i>Payments</button>
                                 <a href="{{ route('contracts.show', $id) }}" target="_blank" rel="noopener"><i class="bx bx-file" aria-hidden="true"></i>View contract</a>
                                 <a href="{{ route('landlord.contracts.edit', $id) }}"><i class="bx bx-edit" aria-hidden="true"></i>Edit contract</a>
+                                <a href="{{ route('checklists.show', $id) }}"><i class="bx bx-list-check" aria-hidden="true"></i>Move-in checklist</a>
                                 <button type="button" data-info="contact-{{ $id }}" data-info-title="Contact details of {{ $first }}"><i class="bx bx-phone" aria-hidden="true"></i>Contact details</button>
                                 @if ($u?->valid_id)
                                     <a href="{{ route('account.valid-id.show', $u->user_id) }}" target="_blank" rel="noopener"><i class="bx bx-id-card" aria-hidden="true"></i>View valid ID</a>
@@ -150,12 +162,12 @@ data-url-remove="{{ route('landlord.tenants.remove') }}"
                                 <thead><tr><th scope="col">Date paid</th><th scope="col">Amount</th><th scope="col">Status</th></tr></thead>
                                 <tbody>
                                 @foreach ($r->payments as $p)
-                                    <tr><td>{{ $p->date?->format('M j, Y') }}</td><td>₱{{ number_format((float) $p->amount, 2) }}</td><td><span class="st {{ $p->status === 'Verified' ? 'ok' : 'due' }}">{{ $p->status === 'Verified' ? 'Confirmed' : 'Waiting for the admin' }}</span></td></tr>
+                                    <tr><td>{{ $p->date?->format('M j, Y') }}</td><td>₱{{ number_format((float) $p->amount, 2) }}</td><td><span class="st {{ $p->status === 'Verified' ? 'ok' : 'due' }}">{{ $p->status === 'Verified' ? 'Confirmed' : 'Waiting for you' }}</span></td></tr>
                                 @endforeach
                                 </tbody>
                             </table>
                         @endif
-                        <p class="hint">Payment status on the contract: <b>{{ $rentWord[$pay] ?? $pay }}</b>. {{ $r->nextDue ? 'Next rent is due ' . $r->nextDue->format('M j, Y') . '.' : 'No more rent is due under this contract.' }} The RSYNC admin confirms payments.</p>
+                        <p class="hint">Payment status on the contract: <b>{{ $rentWord[$pay] ?? $pay }}</b>. {{ $r->nextDue ? 'Next rent is due ' . $r->nextDue->format('M j, Y') . '.' : 'No more rent is due under this contract.' }} You confirm payments on the Money page.</p>
                     </template>
                     <template id="tpl-contact-{{ $id }}">
                         <dl class="kv">
@@ -192,6 +204,7 @@ data-url-remove="{{ route('landlord.tenants.remove') }}"
 
 <footer class="ft">
     <div class="foot-logo">RS<em>Y</em>NC</div>
+    @include('partials.legal-links')
     <p>© 2026 RSYNC. All rights reserved.</p>
 </footer>
 

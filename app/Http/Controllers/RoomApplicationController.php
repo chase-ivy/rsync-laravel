@@ -43,22 +43,32 @@ class RoomApplicationController extends Controller
             return $this->error('Please complete your details (name, birthday and contact number) on your Account page before applying.');
         }
 
-        // Business rule: a tenant rents one room at a time.
-        if ($current = $user->activeTenancy()) {
-            $name = $current->room?->room_name ?? 'a room';
-            return $this->error("You already have a room ({$name}). You can apply for another room after your current stay ends.");
-        }
-
         $roomId = $request->input('room_id');
         $room = is_scalar($roomId) && ctype_digit((string) $roomId) ? Room::find((int) $roomId) : null;
         if (! $room) {
             return $this->error('Room not found');
         }
 
+        // Phase B (adviser 1A): one account may rent several rooms at once, but not the same room twice at once.
+        if ($user->tenancies()->where('status', 'Active')->where('room_id', $room->room_id)->exists()) {
+            return $this->error('You already rent this room.');
+        }
+        // Phase A (H2): a landlord who is not approved or is suspended gets no applications (and so no applicant's
+        // phone, email or ID), even from a direct request.
+        if (! $room->ownerCanTakeTenants()) {
+            return $this->error('This room is not taking applications right now.');
+        }
+
         // One application per tenant and room (the table allows only one row). A cancelled one can be sent again.
         $existing = RoomApplication::where('user_id', $user->user_id)->where('room_id', $room->room_id)->first();
         if ($existing && $existing->status !== 'Cancelled') {
             return $this->error('You already applied for this room');
+        }
+
+        // A room that filled up since the page was opened takes no new applications (fix from Zhoul09's branch;
+        // the room list and the room page already hide Apply on full rooms).
+        if ($room->activeTenancies()->count() >= max(1, (int) $room->max_occupants)) {
+            return $this->error('This room has just been filled. Please choose another room.');
         }
 
         [$answers, $errors] = $this->answers($request, $room);

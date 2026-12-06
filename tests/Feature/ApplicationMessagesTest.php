@@ -444,7 +444,7 @@ class ApplicationMessagesTest extends TestCase
 
         // Tenant: Message landlord with 1 new.
         $this->actingAs($this->tenant)->get('/tenant/applications')->assertOk()
-            ->assertSee('Message landlord')
+            ->assertSee('Message Mang')
             ->assertSee('1 new<span class="chat-sr"> message</span>', false)
             ->assertSee('data-chat-name="Mang Jose"', false);
 

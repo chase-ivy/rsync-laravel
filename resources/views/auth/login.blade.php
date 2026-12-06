@@ -91,7 +91,7 @@
             <div class="inp-wrap">
                 <input type="password" id="pw" name="password" placeholder="Your password" autocomplete="current-password" required
                     @if ($loginError) aria-invalid="true" aria-describedby="login-error" autofocus @endif>
-                <button type="button" class="pw-toggle" onclick="togglePw(this)" aria-label="Show password" aria-pressed="false" aria-controls="pw">
+                <button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false" aria-controls="pw">
                     <i class="bx bx-show" aria-hidden="true"></i>
                 </button>
             </div>

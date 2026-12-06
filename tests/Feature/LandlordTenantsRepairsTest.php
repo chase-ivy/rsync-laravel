@@ -68,7 +68,9 @@ class LandlordTenantsRepairsTest extends TestCase
         $k = $this->rent($kenneth, $black, '2026-12-01', '2027-01-01');
         $m = $this->rent($maria, $lovely, '2026-08-01', '2027-05-31', ['accepted_at' => '2026-07-30 10:00:00', 'payment_status' => 'Paid']);
         $a = $this->rent($ana, $lovely, '2026-06-15', '2026-12-12', ['accepted_at' => '2026-06-10 10:00:00', 'payment_status' => 'Delayed']);
-        Payment::create(['user_id' => $maria->user_id, 'amount' => 5000, 'date' => '2026-11-01', 'status' => 'Verified']);
+        Payment::create(['user_id' => $maria->user_id, 'tenancy_id' => $m->tenant_id, 'amount' => 5000, 'date' => '2026-11-01', 'status' => 'Verified']);
+        // Phase A (review M6): Maria's payment to ANOTHER landlord during this stay is not shown here.
+        Payment::create(['user_id' => $maria->user_id, 'tenancy_id' => null, 'amount' => 7777, 'date' => '2026-11-02', 'status' => 'Verified']);
         // Not shown: someone who moved out, and another landlord's tenant.
         $this->rent($this->user('x@gmail.com', 'tenant', 'Former Tenant'), $lovely, '2026-01-01', '2026-06-01', ['status' => 'Left']);
         $this->rent($this->user('y@gmail.com', 'tenant', 'Not Mine'), $this->room('Their Room', 2, $this->user('o@gmail.com', 'landlord')), '2026-01-01', '2027-01-01');
@@ -88,7 +90,7 @@ class LandlordTenantsRepairsTest extends TestCase
             ->assertSee('>Paid</span>', false)->assertSee('>Delayed</span>', false)->assertSee('>Registered</span>', false)
             ->assertSee('Next due Dec 1')
             // Contract
-            ->assertSee('Not accepted yet')->assertSee('title="Accepted on July 30, 2026 at 10:00 AM"', false)
+            ->assertSee('title="Waiting for the tenant to accept">Waiting for', false)->assertSee('title="Accepted on July 30, 2026 at 10:00 AM"', false)
             // Phone
             ->assertSee('href="tel:09171234567"', false)
             // Message with the contract thread, and More with everything the old page had
@@ -106,7 +108,7 @@ class LandlordTenantsRepairsTest extends TestCase
             // Contact details (in the window): emergency contact and social media
             ->assertSee('Rosa Dela Cruz (Mother)')->assertSee('href="tel:09180001111"', false)->assertSee('href="https://facebook.com/kenneth"', false)
             // Payments for the stay
-            ->assertSee('₱5,000.00')->assertSee('Confirmed')
+            ->assertSee('₱5,000.00')->assertSee('Confirmed')->assertDontSee('₱7,777.00')
             // The room without tenants: one line
             ->assertSee('Room 2 has no tenant yet.')->assertSee('href="' . route('landlord.dashboard') . '#room-' . $empty->room_id . '"', false);
 
@@ -225,10 +227,11 @@ class LandlordTenantsRepairsTest extends TestCase
         $this->post('/landlord/maintenance/status', ['request_id' => $req->request_id, 'reply_only' => '1', 'landlord_note' => 'Secret plumber name']);
         $this->assertSame(0, $maria->unreadNotifications()->count());
 
-        // The admin's button tells the tenant too.
+        // Phase A: admins no longer touch repairs (the address is gone).
         $req2 = $this->repair($maria, $room, 'Pending', 'Window');
-        $this->actingAs($this->user('admin@gmail.com', 'admin'))->post('/admin/maintenance/status', ['request_id' => $req2->request_id, 'status' => 'In Progress']);
-        $this->assertSame('The RSYNC admin started work on your request "Window".', $maria->unreadNotifications()->first()->data['message']);
+        $this->actingAs($this->user('admin@gmail.com', 'admin'))->post('/admin/maintenance/status', ['request_id' => $req2->request_id, 'status' => 'In Progress'])->assertNotFound();
+        $this->assertSame('Pending', $req2->fresh()->status);
+        $this->assertSame(0, $maria->unreadNotifications()->count());
     }
 
     public function test_a_failing_email_never_stops_a_repair_change(): void
@@ -240,7 +243,7 @@ class LandlordTenantsRepairsTest extends TestCase
         $maria = $this->user('m@gmail.com', 'tenant', 'Maria Santos');
         $this->rent($maria, $room, '2026-08-01', '2027-05-31');
 
-        $this->actingAs($maria)->post('/tenant/maintenance', ['room_id' => $room->room_id, 'description' => 'Leak'])->assertSessionHas('msg', 'Maintenance request sent. Your landlord will be notified.');
+        $this->actingAs($maria)->post('/tenant/maintenance', ['room_id' => $room->room_id, 'description' => 'Leak'])->assertSessionHas('msg', 'Repair request sent. Nora was told.');
         $req = MaintenanceRequest::firstOrFail();
         $this->actingAs($this->landlord)->post('/landlord/maintenance/status', ['request_id' => $req->request_id, 'status' => 'Completed'])->assertRedirect();
         $this->assertSame('Completed', $req->fresh()->status);
@@ -256,13 +259,20 @@ class LandlordTenantsRepairsTest extends TestCase
         $ip = $this->repair($maria, $room, 'In Progress', 'Leaking faucet <b>now</b>');
         $ip->forceFill(['landlord_note' => 'Plumber on Tuesday.', 'submitted_at' => now()->subDay()->setTime(11, 15)])->save();
 
+        // New list: waiting time, Start work and Reply (no Mark as done yet).
         $this->actingAs($this->landlord)->get('/landlord/maintenance')->assertOk()
             ->assertSee('Waiting 2 days')
+            ->assertSee('Broken door lock')
+            ->assertSeeInOrder(['id="repair-' . $new->request_id . '"', 'Start work', '>Reply<'], false)
+            ->assertDontSee('Mark as done')
+            ->assertSee('name="reply_only" value="1"', false);
+
+        // In progress list: the reply, Mark as done and Edit reply (no Start work).
+        $this->get('/landlord/maintenance?status=In Progress')->assertOk()
             ->assertSee('Sent yesterday, 11:15 AM')
             ->assertSee('Leaking faucet &lt;b&gt;now&lt;/b&gt;', false)
             ->assertSeeInOrder(['id="repair-' . $ip->request_id . '"', 'Your reply', 'Plumber on Tuesday.', 'Mark as done', 'Edit reply'], false)
-            ->assertSeeInOrder(['id="repair-' . $new->request_id . '"', 'Start work', 'Mark as done', '>Reply<'], false)
-            ->assertSee('name="reply_only" value="1"', false);
+            ->assertDontSee('Start work');
     }
 
     // ───────────── Tenant dashboard: a stay that has not started ─────────────

@@ -86,7 +86,7 @@ class PublicNavTest extends TestCase
         $this->assertStringNotContainsString('>Log in</a>', $html);
         $this->assertStringNotContainsString('>Sign up</a>', $html);
         $this->assertStringNotContainsString(route('landlord.applicants'), $html);
-        $this->assertStringNotContainsString(route('admin.finance'), $html);
+        $this->assertStringNotContainsString(route('admin.dashboard'), $html);
     }
 
     public function test_landlord_and_sublessor_see_the_landlord_pages(): void
@@ -97,8 +97,11 @@ class PublicNavTest extends TestCase
             $this->assertStringContainsString('href="' . route('landlord.dashboard') . '"', $this->tab($html, 'My rooms'));
             $this->assertStringContainsString('href="' . route('landlord.applicants') . '"', $this->tab($html, 'Applicants'));
             $this->assertStringContainsString('href="' . route('landlord.tenants') . '"', $this->tab($html, 'Tenants'));
-            $this->assertStringContainsString('href="' . route('landlord.maintenance') . '"', $this->tab($html, 'Repairs'));
-            $this->assertStringContainsString('Rental contract', $html);
+            // Repairs is a drop-down with three lists (not a plain link).
+            $this->assertNull($this->tab($html, 'Repairs'));
+            $this->assertMatchesRegularExpression('~<button type="button" class="pn-tl" data-pn-toggle aria-expanded="false" aria-controls="pn-drop-l_rep">.*?Repairs~s', $html);
+            $this->assertMatchesRegularExpression('~<div class="pn-pop pn-drop-pop" id="pn-drop-l_rep" hidden>\s*<a href="' . preg_quote(route('landlord.maintenance', ['status' => 'Pending']), '~') . '"[^>]*>.*?New<span class="pn-count">0<.*?</a>\s*<a href="' . preg_quote(route('landlord.maintenance', ['status' => 'In Progress']), '~') . '"[^>]*>.*?In progress<span class="pn-count">0<.*?</a>\s*<a href="' . preg_quote(route('landlord.maintenance', ['status' => 'Completed']), '~') . '"[^>]*>.*?Done</a>~s', $html);
+            $this->assertStringContainsString('Contract format', $html);
             $this->assertStringNotContainsString('#payments', $html);
             $this->assertStringNotContainsString('>Log in</a>', $html);
         }
@@ -108,9 +111,17 @@ class PublicNavTest extends TestCase
     {
         $html = $this->actingAs($this->user('a@gmail.com', 'admin'))->get('/')->getContent();
 
-        $this->assertStringContainsString('href="' . route('admin.dashboard') . '"', $this->tab($html, 'Overview'));
-        $this->assertStringContainsString('href="' . route('admin.dashboard') . '#users"', $this->tab($html, 'Verify users'));
-        $this->assertNotNull($this->tab($html, 'Finance'));
+        // Phase A: the shared top bar with platform work only. No money, tenants or repairs pages.
+        $this->assertStringContainsString('href="' . route('admin.dashboard') . '"', $this->tab($html, 'Home'));
+        $this->assertStringContainsString('href="' . route('admin.verifications') . '"', $this->tab($html, 'Verifications'));
+        $this->assertStringContainsString('href="' . route('admin.reports') . '"', $this->tab($html, 'Reports'));
+        $this->assertStringContainsString('href="' . route('admin.accounts') . '"', $this->tab($html, 'Accounts'));
+        foreach (['Finance', 'Tenants', 'Repairs', 'Maintenance', 'Payments'] as $gone) {
+            $this->assertNull($this->tab($html, $gone), $gone);
+        }
+        foreach (['admin.feedback', 'admin.deletions', 'admin.subscriptions', 'admin.activity'] as $route) {
+            $this->assertStringContainsString('href="' . route($route) . '"', $html);
+        }
         $this->assertStringNotContainsString('>Dashboard<', $html);
     }
 
@@ -134,6 +145,6 @@ class PublicNavTest extends TestCase
 
         $tenant = $this->actingAs($this->user('t@gmail.com'))->get('/')->getContent();
         $this->assertMatchesRegularExpression('~<nav class="pn-tabs".*My room.*Payments.*Repairs.*Menu</button>~s', $tenant);
-        $this->assertMatchesRegularExpression('~<div class="pn-sheet-foot">\s*<a class="pn-btn pn-line" href="' . preg_quote(route('logout'), '~') . '">~', $tenant);
+        $this->assertMatchesRegularExpression('~<div class="pn-sheet-foot">\s*<form method="POST" action="' . preg_quote(route('logout'), '~') . '" class="pn-logout-sheet">~', $tenant);
     }
 }

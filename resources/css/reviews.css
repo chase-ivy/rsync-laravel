@@ -1,0 +1,43 @@
+/* RSYNC ratings and the small forms around them (stars, review list, rating form, "Ask the landlord", reports).
+   Shared by the room page, /feedback and the landlord Ratings page. Ported from the final-updates branch (R3im0n);
+   stars and borders darkened for contrast (WCAG 1.4.11), 44 px star targets. */
+.stars { display:inline-flex; gap:1px; color:#b45309; vertical-align:middle; }
+.stars i { font-size:17px; }
+.rate-sum { display:flex; align-items:center; gap:8px; font-size:14px; flex-wrap:wrap; color:var(--ink); }
+a.rate-sum { text-decoration:none; min-height:44px; }
+a.rate-sum span { text-decoration:underline; text-underline-offset:3px; }
+.rate-top { margin:-4px 0 4px; }
+.rv-cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(260px,100%), 1fr)); gap:22px; margin-bottom:14px; }
+.rv-h { font-size:15px; font-weight:700; margin-bottom:4px; }
+.rv-list { list-style:none; display:grid; gap:10px; margin:10px 0; padding:0; }
+.rv { border-top:1px solid var(--border, rgba(0,0,0,.1)); padding-top:10px; font-size:14px; }
+.rv-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.rv-date { color:var(--muted, #555564); font-size:12.5px; margin-left:auto; }
+.rv p { margin-top:4px; line-height:1.55; overflow-wrap:anywhere; }
+.rv-empty { font-size:14px; color:var(--muted, #555564); }
+
+.rate-form { display:grid; gap:8px; margin-top:12px; }
+.rate-form input[type=text], .rate-form textarea, .rate-form select { width:100%; min-height:44px; padding:10px 12px; border:1.5px solid rgba(0,0,0,.35); border-radius:10px; font:inherit; font-size:15px; background:#fff; }
+.rate-form [aria-invalid="true"] { border-color:#be123c; }
+.rate-label { font-size:14px; font-weight:600; }
+.rate-label .opt { font-weight:400; color:var(--muted, #555564); }
+.rate-input { display:flex; flex-direction:row-reverse; justify-content:flex-end; gap:2px; border:0; padding:0; margin:0; }
+.rate-input legend { float:left; width:100%; font-size:14px; font-weight:600; margin-bottom:4px; }
+.rate-input input { position:absolute; opacity:0; width:1px; height:1px; }
+.rate-input label { font-size:30px; line-height:1; color:#8a8577; cursor:pointer; padding:5px; border-radius:6px; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+.rate-input input:checked ~ label, .rate-input label:hover, .rate-input label:hover ~ label { color:#b45309; }
+.rate-input input:focus-visible + label { outline:3px solid #1d4ed8; outline-offset:1px; }
+.cta-line { background:#fff; color:var(--ink); border:1.5px solid var(--ink); }
+.cta-line:hover { background:#f5f5f0; }
+.form-ok { background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; border-radius:10px; padding:10px 12px; font-size:14px; margin-top:10px; }
+.form-bad { background:#fff1f2; border:1px solid #fecdd3; color:#9f1239; border-radius:10px; padding:10px 12px; font-size:14px; margin-top:6px; }
+.hp { position:absolute !important; left:-9999px; width:1px; height:1px; overflow:hidden; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.rp { border-top:1px solid var(--border, rgba(0,0,0,.1)); padding:6px 0; }
+.rp summary { cursor:pointer; font-weight:600; min-height:44px; display:flex; align-items:center; }
+
+/* Landlord Ratings page */
+.rv-sum{display:grid;gap:6px;padding:18px;margin-bottom:16px;}
+.rv-sum .rate-sum b{min-width:0;}
+.rv-page .rv-list{background:#fff;border:1px solid var(--border, rgba(0,0,0,.1));border-radius:16px;padding:6px 18px 14px;}
+.rv-about{color:var(--muted, #555564);}

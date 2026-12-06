@@ -10,7 +10,7 @@
 <article class="card" data-room-id="{{ $r->room_id }}">
     <a class="c-img" href="{{ $url }}" tabindex="-1" aria-hidden="true">
         @if ($cover)
-            <img src="{{ $cover }}" alt="" loading="lazy" decoding="async" width="400" height="250" onerror="this.outerHTML='<span class=\'no-img\'>No photo yet</span>'">
+            <img src="{{ $cover }}" alt="" loading="lazy" decoding="async" width="400" height="250" data-broken-text="No photo yet">
         @else<span class="no-img">No photo yet</span>@endif
         <span class="chip {{ strtolower((string) $r->status) }}">{{ $r->status }}</span>
     </a>

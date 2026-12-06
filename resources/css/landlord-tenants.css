@@ -83,3 +83,4 @@
     .kv dd{margin-bottom:10px;}
 }
 @media (prefers-reduced-motion:reduce){.more>.btn .bx-chevron-down{transition:none;}}
+.tg-end{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:700;color:#9a3412;text-decoration:underline;text-underline-offset:3px;}

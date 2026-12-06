@@ -119,7 +119,7 @@ class LandlordMaintenanceReviewTest extends TestCase
         $this->assertSame('In Progress', $subReq->fresh()->status);
     }
 
-    public function test_board_columns_and_the_status_switch(): void
+    public function test_one_list_per_status_chosen_from_the_repairs_menu(): void
     {
         $me = $this->user('me@gmail.com', 'landlord');
         $tenant = $this->user('tina@gmail.com', 'tenant');
@@ -128,16 +128,23 @@ class LandlordMaintenanceReviewTest extends TestCase
         $done = $this->request($me, 'Completed', $tenant);
         $done->forceFill(['description' => 'Fixed light'])->save();
 
+        // No ?status= = the New list: only new requests, with Start work (Mark as done is not offered yet).
         $this->actingAs($me)->get('/landlord/maintenance')->assertOk()
-            ->assertSeeInOrder(['id="col-new"', 'Broken lock', 'id="col-ip"', 'Nothing in progress.', 'id="col-ok"', 'Fixed light'], false)
+            ->assertSee('Repairs: New')
+            ->assertSee('Broken lock')->assertDontSee('Fixed light')
             ->assertSee('Tina')
             ->assertSee(route('landlord.maintenance.status'), false)
-            ->assertSee('Start work')->assertSee('Mark as done')->assertSee('data-reply="' . $pending->request_id . '"', false);
+            ->assertSee('Start work')->assertDontSee('Mark as done')->assertSee('data-reply="' . $pending->request_id . '"', false);
 
-        // ?status= picks the column shown first on phones; the forms carry it back.
-        $this->get('/landlord/maintenance?status=Completed')->assertSee('aria-pressed="true" aria-controls="col-ok"', false)
+        // ?status= picks the list; the forms carry it back.
+        $this->get('/landlord/maintenance?status=Completed')->assertSee('Repairs: Done')
+            ->assertSee('Fixed light')->assertDontSee('Broken lock')->assertDontSee('Start work')->assertDontSee('Mark as done')
             ->assertSee('name="filter" value="Completed"', false);
-        $this->get('/landlord/maintenance?status=bogus')->assertSee('aria-pressed="true" aria-controls="col-new"', false);   // unknown = the first column
+        $this->get('/landlord/maintenance?status=In Progress')->assertSee('Repairs: In progress')->assertSee('Nothing in progress.');
+        $this->get('/landlord/maintenance?status=bogus')->assertSee('Repairs: New')->assertSee('Broken lock');   // unknown = New
+
+        // The three phone-switch buttons are gone: the top bar's Repairs menu does it.
+        $this->get('/landlord/maintenance')->assertDontSee('data-seg', false)->assertDontSee('class="board"', false);
 
         // After saving from a filtered list, the landlord comes back to the same filter.
         $this->post('/landlord/maintenance/status', ['request_id' => $pending->request_id, 'status' => 'In Progress', 'filter' => 'Pending'])
@@ -164,12 +171,15 @@ class LandlordMaintenanceReviewTest extends TestCase
             ->assertSee('href="' . route('tenant.repairs') . '#repair-' . $req->request_id . '"', false);
     }
 
-    public function test_admin_can_still_update(): void
+    public function test_admin_can_no_longer_update_a_repair(): void
     {
         $req = $this->request($this->user('me@gmail.com', 'landlord'));
 
-        $this->actingAs($this->user('a@gmail.com', 'admin'))->post('/admin/maintenance/status', ['request_id' => $req->request_id, 'status' => 'Completed']);
+        // Phase A: the landlord owns the repair status; the admin repairs page and its form are gone.
+        $admin = $this->user('a@gmail.com', 'admin');
+        $this->actingAs($admin)->post('/admin/maintenance/status', ['request_id' => $req->request_id, 'status' => 'Completed'])->assertNotFound();
+        $this->actingAs($admin)->get('/admin/maintenance')->assertNotFound();
 
-        $this->assertSame('Completed', $req->fresh()->status);
+        $this->assertSame('Pending', $req->fresh()->status);
     }
 }

@@ -22,12 +22,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);min-
 @keyframes up{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
 .box-logo{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;letter-spacing:3px;color:var(--ink);margin-bottom:22px;}
 .box-logo span{color:var(--amber);}
-.box h2{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;margin-bottom:4px;}
+.box h1,.box h2{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;margin-bottom:4px;}
 .box .sub{font-size:13px;color:var(--ink3);margin-bottom:26px;}
 
 /* Form fields */
 .field{margin-bottom:16px;}
-.field label{display:block;font-size:11px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px;}
+.field label{display:block;font-size:14px;font-weight:600;color:var(--ink2);margin-bottom:6px;}
 .field .inp-wrap{position:relative;}
 .field input,.field select{width:100%;padding:11px 38px 11px 13px;border:1.5px solid var(--border);border-radius:var(--r);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:.18s;background:#fafaf8;}
 .field select{appearance:none;}
@@ -92,7 +92,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);min-
     border-radius:8px;color:var(--ink3);cursor:pointer;}
 .pw-toggle:hover{color:var(--ink);}
 .pw-toggle:focus-visible{outline:2px solid #1a1a1f;outline-offset:-4px;}
-.page-login .pw-toggle i{position:static;transform:none;font-size:19px;color:inherit;}
+.pw-toggle i{position:static;transform:none;font-size:19px;color:inherit;}
 .page-login .forgot{text-align:right;margin:-10px 0 14px;}
 .page-login .forgot a{display:inline-flex;align-items:center;min-height:44px;font-size:14px;}
 .page-login .btn-main{height:48px;padding:0 16px;font-size:16px;border-radius:10px;margin-top:0;}
@@ -172,7 +172,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);min-
 /* forgot_password.php (no photo panel, card in the middle) */
 .page-forgot{justify-content:center;align-items:center;padding:24px;}
 .page-forgot .box{max-width:400px;}
-.page-forgot .box h2{font-size:22px;margin-bottom:6px;}
+.page-forgot .box h1,.box h2{font-size:22px;margin-bottom:6px;}
 .page-forgot .box .sub{line-height:1.6;margin-bottom:24px;}
 .page-forgot .field i{cursor:auto;}
 .page-forgot .btn-main{margin-top:0;}
@@ -223,3 +223,17 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);min-
 .page-login .forgot-link{display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:#1a1a1f;font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;}
 .page-login .forgot-link:hover,.page-login .forgot-link:focus-visible{text-decoration-color:var(--amber);text-decoration-thickness:2px;}
 .page-login .forgot-link:focus-visible{outline:2px solid #1a1a1f;outline-offset:2px;border-radius:2px;}
+
+/* Sign-up consent (Phase A): one required box, not ticked in advance. The whole row is the tap target. */
+.field.consent{margin-top:6px;}
+.field .consent-row{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:8px 6px;border-radius:8px;font-size:14px;font-weight:500;color:var(--ink2);cursor:pointer;line-height:1.45;}
+.field .consent-row input{width:20px;height:20px;flex:none;margin:1px 0 0;padding:0;accent-color:var(--ink);cursor:pointer;}
+.field .consent-row input:focus{box-shadow:none;}
+.field .consent-row:has(input:focus-visible){outline:3px solid #1d4ed8;outline-offset:2px;}
+.field .consent-row a{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:2px;}
+.field.consent.invalid .consent-row{background:#fef2f2;}
+.sr{position:absolute !important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+/* Phase A: 44px targets on the sign-up and reset forms too (the login page already has them). */
+.field input,.field select{min-height:44px;}
+.btn-main{min-height:48px;}
+.foot a{display:inline-flex;align-items:center;min-height:44px;}

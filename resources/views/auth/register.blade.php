@@ -4,16 +4,17 @@
 @section('page', 'register')
 
 @section('hero')
-    <h2>Start your journey</h2>
-    <p>Find your ideal boarding space — designed for comfort, safety, and student living.</p>
+    <h2>Find a room in Baguio</h2>
+    <p>Rooms and bed spaces from landlords whose permits we checked.</p>
 @endsection
 
 @section('content')
+<main id="main">
 {{-- novalidate: auth.js shows our own messages under each field; the server checks everything again. --}}
 <form method="POST" action="{{ route('register.store') }}" class="box" data-validate novalidate>
     @csrf
     <div class="box-logo">RS<span>Y</span>NC</div>
-    <h2>Create account</h2>
+    <h1>Create account</h1>
     <p class="sub">Join RSYNC and manage your boarding experience. You can add your name and other details after verifying your email.</p>
 
     @if (!empty($error))
@@ -34,7 +35,7 @@
         <label for="pw">Password</label>
         <div class="inp-wrap">
             <input type="password" id="pw" name="password" placeholder="••••••••" minlength="8" required autocomplete="new-password">
-            <i class="bx bx-show clickable" onclick="togglePw()"></i>
+            <button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false" aria-controls="pw"><i class="bx bx-show" aria-hidden="true"></i></button>
         </div>
         <ul class="pw-rules" data-pw-rules aria-live="polite">
             <li data-rule="length"><i class="bx bx-circle"></i> At least 8 characters</li>
@@ -46,7 +47,7 @@
     </div>
 
     <div class="field">
-        <label for="password_confirmation">Confirm Password</label>
+        <label for="password_confirmation">Confirm password</label>
         <div class="inp-wrap">
             <input type="password" id="password_confirmation" name="password_confirmation" placeholder="••••••••" minlength="8" required autocomplete="new-password">
             <i class="bx bx-lock-alt"></i>
@@ -94,13 +95,13 @@
     {{-- Shown only for Landlord / Sublessor (auth.js shows and hides it when the role changes). --}}
     @php $needsPlan = in_array($selectedRole, ['landlord', 'sublessor'], true); @endphp
     <div class="field{{ $bad('plan') }}" id="plan-field"{{ $needsPlan ? '' : ' hidden' }}>
-        <label>Plan</label>
+        <label for="plan">Plan</label>
         <div class="inp-wrap">
             <select name="plan" id="plan" {{ $needsPlan ? 'required' : 'disabled' }}>
-                <option value="" disabled {{ $selectedPlan === '' ? 'selected' : '' }}>Select plan</option>
-                <option value="Starter"      {{ $selectedPlan === 'Starter' ? 'selected' : '' }}>Starter — ₱0/mo</option>
-                <option value="Professional" {{ $selectedPlan === 'Professional' ? 'selected' : '' }}>Professional — ₱399/mo</option>
-                <option value="Enterprise"   {{ $selectedPlan === 'Enterprise' ? 'selected' : '' }}>Enterprise — ₱699/mo</option>
+                <option value="" disabled {{ $selectedPlan === '' ? 'selected' : '' }}>Choose a plan</option>
+                <option value="Starter"      {{ $selectedPlan === 'Starter' ? 'selected' : '' }}>Starter, free</option>
+                <option value="Professional" {{ $selectedPlan === 'Professional' ? 'selected' : '' }}>Professional, ₱399 a month</option>
+                <option value="Enterprise"   {{ $selectedPlan === 'Enterprise' ? 'selected' : '' }}>Enterprise, ₱699 a month</option>
             </select>
             <i class="bx bx-chevron-down"></i>
         </div>
@@ -108,8 +109,18 @@
     </div>
     @endif
 
-    <button class="btn-main" name="register">Create Account</button>
+    {{-- Data Privacy Act: required, never ticked in advance. What was agreed and when is saved on the account. --}}
+    <div class="field consent{{ $bad('agree') }}">
+        <label class="consent-row">
+            <input type="checkbox" name="agree" value="1" required>
+            <span>I have read and agree to the <a href="{{ route('terms') }}" target="_blank" rel="noopener">Terms and conditions<span class="sr"> (opens in a new tab)</span></a> and the <a href="{{ route('privacy') }}" target="_blank" rel="noopener">Privacy notice<span class="sr"> (opens in a new tab)</span></a>.</span>
+        </label>
+        <p class="f-msg" data-msg-for="agree"></p>
+    </div>
 
-    <div class="foot">Already have an account? <a href="{{ route('login') }}">Sign in</a></div>
+    <button class="btn-main" name="register">Create account</button>
+
+    <div class="foot">Already have an account? <a href="{{ route('login') }}">Log in</a></div>
 </form>
+</main>
 @endsection

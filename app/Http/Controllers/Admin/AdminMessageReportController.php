@@ -50,7 +50,9 @@ class AdminMessageReportController extends Controller
     public function dismiss(int $id): RedirectResponse
     {
         $deleted = MessageReport::whereKey($id)->delete();
+        \App\Models\AdminAuditLog::record(request()->user(), $deleted ? 'message_report.dismissed' : 'message_report.missing', 'message_report', $id,
+            $deleted ? "Dismissed message report #{$id} (the message stays in its conversation)." : "Tried to dismiss message report #{$id}; it was already gone.");
 
-        return redirect(Pages::backTo('admin.messages'))->with('msg', $deleted ? 'The report was dismissed.' : 'err:That report was already dismissed.');
+        return redirect(Pages::backToAny(['admin.messages', 'admin.dashboard']))->with('msg', $deleted ? 'The report was dismissed.' : 'err:That report was already dismissed.');
     }
 }

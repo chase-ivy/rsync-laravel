@@ -60,6 +60,24 @@ export function shrinkInput(input) {
     pending.add(job);
 }
 
+/** Like shrinkInput, for an input with several files (multiple): every photo is replaced by a smaller copy when that helps. */
+export function shrinkInputAll(input) {
+    const files = input.files ? [...input.files] : [];
+    if (!files.length || typeof DataTransfer === 'undefined' || !HTMLCanvasElement.prototype.toBlob) return;
+    const job = Promise.all(files.map(f => shrinkFile(f).catch(() => f)))
+        .then(small => {
+            const same = input.files.length === files.length && files.every((f, i) => input.files[i] === f);
+            if (same && small.some((f, i) => f !== files[i])) {
+                const dt = new DataTransfer();
+                small.forEach(f => dt.items.add(f));
+                input.files = dt.files;
+            }
+        })
+        .catch(() => {})   // keep the original files
+        .finally(() => pending.delete(job));
+    pending.add(job);
+}
+
 /** A form waits for photos that are still being shrunk, then submits normally (its own checks run again). */
 export function submitAfterShrinking(form) {
     form?.addEventListener('submit', e => {

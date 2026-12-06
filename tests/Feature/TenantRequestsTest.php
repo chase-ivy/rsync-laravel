@@ -45,11 +45,12 @@ class TenantRequestsTest extends TestCase
         $room = $this->rent($me);
         // One room: no picker, the room is named and sent with the form.
         $this->actingAs($me)->get('/tenant/repairs')->assertSee('Send request')
-            ->assertSee('<input type="hidden" name="room_id" value="' . $room->room_id . '">', false)->assertDontSee('<select id="m-room"', false);
+            ->assertSee('<input type="hidden" name="tenancy_id" value="', false)->assertDontSee('Which room is this for?');
         $this->actingAs($me)->get('/tenant/payments')->assertSee('Send payment');
         // Two rooms: the tenant picks one.
         $this->rent($me, 'Room 305');
-        $this->actingAs($me)->get('/tenant/repairs')->assertSee('<select id="m-room"', false)->assertSee('<option value="', false);
+        // Phase B: with two rooms and none chosen, the form asks "Which room is this for?".
+        $this->actingAs($me)->get('/tenant/repairs')->assertSee('Which room is this for?')->assertSee('name="tenancy_id"', false);
     }
 
     public function test_tenant_can_request_maintenance_for_their_room(): void
@@ -64,7 +65,7 @@ class TenantRequestsTest extends TestCase
             'tenant_id' => $me->user_id, 'room_id' => $room->room_id, 'description' => 'Leaking faucet', 'status' => 'Pending',
         ]);
         $this->actingAs($me)->get('/tenant/repairs')
-            ->assertSee('Maintenance request sent.')
+            ->assertSee('Repair request sent.')
             ->assertSee('Leaking faucet')
             ->assertSee('<span class="chip wait">Waiting</span>', false);
     }
@@ -78,7 +79,7 @@ class TenantRequestsTest extends TestCase
         $this->actingAs($me)->post('/tenant/maintenance', ['room_id' => $other->room_id, 'description' => 'Fix it'])
             ->assertRedirect(route('tenant.repairs'));
         $this->assertSame(0, MaintenanceRequest::count());
-        $this->actingAs($me)->get('/tenant/repairs')->assertSee('You can only request maintenance for a room you are renting.');
+        $this->actingAs($me)->get('/tenant/repairs')->assertSee('You can only ask for repairs for a room you are renting.');
     }
 
     public function test_maintenance_needs_a_description(): void
@@ -114,7 +115,7 @@ class TenantRequestsTest extends TestCase
         $this->assertSame('4500.00', $p->amount);
         $this->assertSame('Pending', $p->status);
         $this->actingAs($me)->get('/tenant/payments')
-            ->assertSee('Payment recorded. It shows as Confirmed once the RSYNC team checks it.')
+            ->assertSee('Payment recorded. Your landlord checks it, and then it shows as Confirmed.')
             ->assertSee('<span class="amt">₱4,500</span>', false);
     }
 

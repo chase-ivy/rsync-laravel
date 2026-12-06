@@ -1,109 +1,138 @@
-/* Admin pages — styles from admin_dashboard.php (inline styles moved here). */
-:root{--ink:#0a0a0f;--ink2:#3d3d4a;--ink3:#8e8ea0;--bg:#f4f3ef;--amber:#e8a020;--green:#059669;--red:#dc2626;--border:rgba(0,0,0,.08);--r:14px;--sh:0 2px 12px rgba(0,0,0,.06);}
-*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
-html,body{height:100%;}
-body{display:flex;flex-direction:column;min-height:100vh;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);font-size:14px;}
-a{text-decoration:none;}
-nav{background:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:0 32px;height:56px;flex-shrink:0;}
-nav span{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:#fff;letter-spacing:3px;}
-nav span em{color:var(--amber);font-style:normal;}
-nav .nav-links{display:flex;gap:8px;}
-nav a{font-size:13px;color:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.2);padding:8px 12px;border-radius:8px;transition:.18s;}
-nav a:hover{color:#fff;border-color:rgba(255,255,255,.45);}
-nav a.active{color:#fff;border-color:var(--amber);}
-.wrap{width:92%;max-width:1320px;margin:26px auto;flex:1 0 auto;}
-.top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:12px;flex-wrap:wrap;}
-.top-bar h1{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;}
-.btn{display:inline-flex;align-items:center;gap:5px;padding:8px 14px;border:none;border-radius:9px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:.15s;}
-.btn-dark{background:var(--ink);color:#fff;}.btn-dark:hover{background:#1e1e2e;}
-.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--ink);}.btn-ghost:hover{background:rgba(0,0,0,.04);}
-.card{background:#fff;border-radius:var(--r);box-shadow:var(--sh);overflow:hidden;border:1px solid var(--border);margin-bottom:24px;scroll-margin-top:16px;}
-.card-header{padding:22px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:20px;}
-.card-header h2{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--ink);margin:0;}
-.tbl-wrap{overflow:auto;}
-table{width:100%;border-collapse:collapse;min-width:720px;}
-thead th{background:var(--ink);color:#fff;padding:14px 16px;font-size:12px;font-weight:600;text-align:left;letter-spacing:.3px;}
-tbody td{padding:14px 16px;border-bottom:1px solid var(--border);vertical-align:middle;}
-tbody tr:last-child td{border-bottom:none;}
-.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;}
-.badge-pending{background:rgba(245,158,11,.12);color:#92400e;}
-.badge-verified{background:rgba(5,150,105,.12);color:var(--green);}
-.action-buttons{display:flex;flex-wrap:wrap;gap:8px;}
-.action-buttons .btn{padding:7px 12px;font-size:12px;}
+/* RSYNC admin pages (Phase A, adviser option 3A). Same look as the landlord and tenant pages: the shared top bar
+   (partials/public-nav), tokens, buttons, fields and footer come from landlord-dashboard.css. Only the admin parts
+   are here: the to-do home (count tiles + short queues), list cards, and tables that become cards on phones.
+   No gradients; status is always written as a word; 44px targets on phones; 3px blue focus ring. */
+@import './landlord-dashboard.css';
 
-/* Financial summary (was inline style="" in the old page) */
-.financial-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;padding:20px;}
-.total-card{background:#fff;border-radius:12px;padding:20px;border:1px solid var(--border);box-shadow:var(--sh);}
-.total-card h3{font-size:14px;color:var(--ink3);margin-bottom:8px;}
-.total-card p{font-size:24px;font-weight:700;color:var(--ink);}
-.total-card p.green{color:var(--green);}
-.chart-box{padding:20px;}
-.chart-box h3{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;margin-bottom:16px;}
-.chart-holder{max-width:300px;margin:0 auto;}
+.adm{display:flex;flex-direction:column;gap:22px;}
+.adm .page-head{margin-bottom:0;}
+.adm h1{font-family:'Syne',sans-serif;font-size:30px;font-weight:800;letter-spacing:-.3px;line-height:1.15;}
+.adm-sub{color:var(--ink2);margin-top:4px;}
+.adm .toast{margin:0;}
 
-/* New: the old Approve / Reject buttons had no colours */
-.btn.approve{background:rgba(5,150,105,.1);color:var(--green);border:1px solid rgba(5,150,105,.25);}
-.btn.approve:hover{background:rgba(5,150,105,.18);}
-.btn.delete{background:rgba(220,38,38,.08);color:var(--red);border:1px solid rgba(220,38,38,.2);}
-.btn.delete:hover{background:rgba(220,38,38,.14);}
-.toast{padding:10px 16px;border-radius:9px;margin-bottom:16px;font-size:13px;font-weight:500;background:#fefce8;color:#92400e;border:1px solid #fde68a;}
-.toast.err{background:#fef2f2;color:var(--red);border-color:#fecaca;}
-.muted{color:var(--ink3);text-align:center;}
-td.muted{padding:24px 16px;}
-/* Tenants & Contracts page (tenants.php) */
-.card-sub{font-size:12px;color:var(--ink3);}
-.badge-active{background:rgba(5,150,105,.12);color:var(--green);}
-.badge-inactive,.badge-expired,.badge-left{background:rgba(220,38,38,.1);color:var(--red);}
-.badge-registered{background:rgba(59,130,246,.12);color:#1d4ed8;}
-.badge-paid,.badge-on-time{background:rgba(5,150,105,.12);color:var(--green);}
-.badge-delayed{background:rgba(220,38,38,.1);color:var(--red);}
-.form-grid{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:14px;align-items:end;padding:20px 24px;}
-.field{display:flex;flex-direction:column;gap:6px;}
-.field label{font-size:12px;font-weight:600;color:var(--ink2);}
-.field input,.field select,.inline-form select{font-family:inherit;font-size:13px;padding:9px 11px;border:1px solid rgba(0,0,0,.15);border-radius:9px;background:#fff;color:var(--ink);}
-.field input:focus,.field select:focus,.inline-form select:focus{outline:none;border-color:var(--amber);}
-.inline-form{display:flex;gap:8px;align-items:center;}
-.inline-form select{padding:7px 10px;}
-.form-grid .btn{padding:10px 18px;}
-/* Finance (report.php) and Maintenance (maintainance.php) pages */
-.form-grid-5{grid-template-columns:1.4fr 1.2fr 1fr 1fr 1fr auto;}
-.summary-split{display:flex;flex-wrap:wrap;gap:32px;align-items:center;justify-content:center;}
-.mini-table{width:auto;min-width:280px;border:1px solid var(--border);border-radius:10px;overflow:hidden;}
-.mini-table thead th{padding:10px 14px;}
-.mini-table tbody td{padding:10px 14px;}
-.mini-table .total-row td{font-weight:700;background:#fafaf8;}
-.text-success{color:var(--green);font-weight:600;font-size:13px;}
-.badge-completed{background:rgba(5,150,105,.12);color:var(--green);}
-.badge-in-progress{background:rgba(59,130,246,.12);color:#1d4ed8;}
-.report-totals{padding:16px 24px;font-size:14px;color:var(--ink2);border-bottom:1px solid var(--border);}
-.chart-box .chart-holder{flex:0 1 300px;}
-/* Verify Users: verification documents per landlord */
-.doc-links{list-style:none;display:flex;flex-direction:column;gap:3px;font-size:13px;}
-.doc-links a{color:#b45309;font-weight:600;}
-.doc-links a:hover{text-decoration:underline;}
-.doc-missing{font-size:12px;color:var(--red);margin-top:4px;}
-.doc-complete{font-size:12px;color:var(--green);margin-top:4px;}
-/* View contract link on the Tenants & Contracts page */
-.view-link{color:#b45309;font-weight:600;font-size:13px;}
-.view-link:hover{text-decoration:underline;}
-@media(max-width:860px){.form-grid,.form-grid-5{grid-template-columns:1fr;}}
-@media(max-width:640px){nav{padding:0 16px;}nav .nav-links a{padding:6px 8px;font-size:12px;}.wrap{width:96%;}}
-/* Phones: the admin links wrap onto a second line instead of making the page scroll sideways (5 links since Reported messages). */
-@media(max-width:640px){nav{height:auto;min-height:56px;flex-wrap:wrap;gap:6px 12px;padding:8px 16px;}nav .nav-links{flex-wrap:wrap;gap:4px;}}
-/* Contract acceptance (Tenants & Contracts) */
-.badge-accepted{background:rgba(5,150,105,.12);color:var(--green);}
-.badge-waiting{background:rgba(245,158,11,.12);color:#92400e;}
+/* Count tiles: the ones that need work are amber. */
+.adm-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}
+.adm-tile{display:flex;flex-direction:column;gap:2px;padding:18px 20px;border-radius:var(--r);background:#fff;border:1px solid var(--border);color:var(--ink);min-height:120px;}
+a.adm-tile:hover{border-color:var(--border-strong);}
+.adm-tile.is-due{background:var(--amber-soft);border-color:#ecd3a1;}
+.adm-tile b{font-family:'Syne',sans-serif;font-size:34px;font-weight:800;line-height:1.05;}
+.adm-tile strong{font-size:16px;font-weight:700;}
+.adm-tile span{font-size:14.5px;color:var(--ink2);}
 
-/* Previous / Next under a paged table (partials/pagination) */
-.pager{display:flex;align-items:center;justify-content:center;gap:12px;padding:16px 24px;border-top:1px solid var(--border);}
-.pager-btn{display:inline-flex;align-items:center;padding:8px 14px;border:1px solid var(--border);border-radius:9px;font-size:13px;font-weight:500;color:var(--ink);text-decoration:none;transition:.15s;}
-a.pager-btn:hover{background:rgba(0,0,0,.04);}
+/* Queues */
+.adm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start;}
+.adm-card{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:20px 22px;box-shadow:var(--sh);min-width:0;}
+.adm-card-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px;flex-wrap:wrap;}
+.adm-card-h h2{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;}
+.adm-card-h small{font-size:14px;color:var(--ink2);}
+.adm-card>p.adm-lead{color:var(--ink2);font-size:14.5px;margin-bottom:6px;max-width:72ch;}
+.adm-items{list-style:none;}
+.adm-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:14px 0;border-top:1px solid var(--border);}
+.adm-items>.adm-item:first-child{border-top:0;}
+.adm-item h3{font-size:16px;font-weight:700;overflow-wrap:anywhere;}
+.adm-item p{font-size:14.5px;color:var(--ink2);overflow-wrap:anywhere;}
+.adm-item .adm-meta{font-size:13.5px;color:var(--ink3);}
+.adm-item .adm-quote{border-left:3px solid var(--border-strong);padding-left:10px;color:var(--ink);white-space:pre-line;}
+.adm-item .adm-do{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;}
+.adm-item .adm-do form{margin:0;}
+.adm-empty{padding:12px 0 4px;color:var(--ink2);}
+.adm-more{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;font-weight:600;text-decoration:underline;text-underline-offset:3px;}
+.adm-more:hover{color:var(--mark);}
+.adm-miss{color:var(--red) !important;font-weight:600;}
+.adm-ok{color:var(--green) !important;font-weight:600;}
+.adm-docs{list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;}
+.adm-docs a{display:inline-flex;align-items:center;gap:4px;min-height:32px;font-size:14.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px;}
+.adm-docs a:hover{color:var(--mark);}
+
+/* Platform at a glance: counts only, never money. */
+.adm-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;list-style:none;margin-top:8px;}
+.adm-stats li{background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:12px 14px;}
+.adm-stats b{display:block;font-family:'Syne',sans-serif;font-size:24px;font-weight:800;}
+.adm-stats span{font-size:14px;color:var(--ink2);}
+
+/* Filter links (chips) and small status labels */
+.chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:4px 0 0;}
+.chips a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--border-strong);font-weight:600;font-size:15px;background:#fff;}
+.chips a:hover{border-color:var(--ink);}
+.chips a[aria-current="page"]{background:var(--ink);border-color:var(--ink);color:#fff;}
+.lbl{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:#eceae4;color:#2e2e3a;white-space:nowrap;}
+.lbl.warn{background:#fef3c7;color:#7c2d12;}
+.lbl.bad{background:#fde8e8;color:#8f1d1d;}
+.lbl.ok{background:#dcf3e4;color:#14532d;}
+
+/* Search form above a list */
+.adm-filter{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-end;margin-top:8px;}
+.adm-filter .field{margin:0;flex:1 1 220px;max-width:340px;}
+.adm-filter .field label{font-size:14px;font-weight:600;color:var(--ink2);margin-bottom:4px;display:block;}
+.adm-filter input,.adm-filter select{width:100%;min-height:44px;padding:0 12px;border:1.5px solid #84848f;border-radius:10px;background:#fff;}
+.adm-filter input:focus-visible,.adm-filter select:focus-visible{outline:3px solid var(--focus);outline-offset:1px;border-color:var(--focus);}
+.adm-filter .btn{min-height:44px;}
+
+/* Tables (laptops) that become one card per row on phones. Cells carry data-label for the phone layout. */
+.adm-table-wrap{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:12px;}
+.adm-table{width:100%;min-width:0;border-collapse:collapse;}
+.adm-table th{background:var(--soft);color:var(--ink2);padding:11px 14px;font-size:14px;font-weight:600;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+.adm-table td{padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:top;font-size:15px;position:relative;overflow-wrap:anywhere;}
+.adm-table tr:last-child td{border-bottom:0;}
+.adm-table .t-sub{display:block;font-size:13.5px;color:var(--ink3);}
+.adm-table .cell-text{white-space:pre-line;max-width:420px;}
+.adm-table .row-hidden td{color:#555564;}
+.act-stack{display:flex;flex-wrap:wrap;gap:6px;}
+.act-stack form{margin:0;}
+
+/* Suspend (a small form that opens) and refuse-with-reason */
+.adm-open summary{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--border-strong);font-weight:600;cursor:pointer;list-style:none;}
+.adm-open summary::-webkit-details-marker{display:none;}
+.adm-open[open] summary{border-color:var(--ink);}
+.adm-open form{display:grid;gap:6px;margin-top:8px;max-width:300px;}
+.adm-open label{font-size:14px;font-weight:600;}
+.adm-open input,.adm-open textarea{min-height:44px;padding:8px 10px;border:1.5px solid #84848f;border-radius:10px;width:100%;}
+
+/* Activity log */
+.audit{list-style:none;display:grid;gap:0;}
+.audit li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 16px;padding:12px 0;border-top:1px solid var(--border);overflow-wrap:anywhere;}
+.audit li:first-child{border-top:0;}
+.audit-when{color:var(--ink2);font-variant-numeric:tabular-nums;font-size:14px;}
+.audit code{font-size:13px;color:var(--ink3);}
+
+/* Previous / Next (partials/pagination) */
+.pager{display:flex;align-items:center;justify-content:center;gap:12px;padding:14px 0 0;}
+.pager-btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--border-strong);border-radius:10px;font-weight:600;}
+a.pager-btn:hover{border-color:var(--ink);}
 .pager-btn.is-off{color:var(--ink3);opacity:.6;}
-.pager-info{font-size:13px;color:var(--ink3);}
+.pager-info{color:var(--ink2);font-size:14px;}
 
-/* Reported messages */
-.mr-table td{vertical-align:top;position:relative;}   /* keeps the hidden .sr text inside the scrolling table (no sideways scroll on phones) */
-.mr-body{max-width:420px;}
-.mr-table .card-sub{color:#5c5c6b;}
-.mr-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:4px;color:var(--ink);}
-.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+@media (max-width:1100px){
+    .adm-stats{grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media (max-width:900px){
+    .adm-grid{grid-template-columns:1fr;}
+    .adm-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+}
+@media (max-width:760px){
+    .adm h1{font-size:26px;}
+    .wrap{width:calc(100% - 32px);padding-top:20px;}
+    .adm-card{padding:16px;}
+    .adm-tile{padding:14px 16px;min-height:0;}
+    .adm-tile b{font-size:30px;}
+    .adm-item{grid-template-columns:1fr;}
+    .adm-item .adm-do{justify-content:stretch;margin-top:6px;}
+    .adm-item .adm-do>*,.adm-item .adm-do .btn{flex:1 1 100%;}
+    .adm-item .adm-do .btn{width:100%;min-height:44px;}
+    .adm-stats{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .adm-filter .field{max-width:none;flex-basis:100%;}
+    .adm-filter .btn{flex:1;}
+    /* One card per row */
+    .adm-table-wrap{border:0;border-radius:0;overflow:visible;}
+    .adm-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}
+    .adm-table,.adm-table tbody,.adm-table tr,.adm-table td{display:block;width:100%;}
+    .adm-table tr{background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px 14px;margin-bottom:12px;}
+    .adm-table td{border:0;padding:8px 0;}
+    .adm-table td[data-label]::before{content:attr(data-label);display:block;font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:2px;}
+    .adm-table td.cell-text{max-width:none;}
+    .act-stack>form,.act-stack>details,.act-stack .btn{flex:1 1 100%;width:100%;}
+    .adm-open summary{width:100%;justify-content:center;}
+    .adm-open form{max-width:none;}
+    .audit li{grid-template-columns:1fr;}
+}
+.adm-note{margin-top:10px;font-size:14px;color:var(--ink2);}

@@ -66,7 +66,7 @@ class LandlordEditContractTest extends TestCase
         [$c, $landlord] = $this->contract();
 
         $this->actingAs($landlord)->get(route('landlord.contracts.edit', $c->tenant_id))->assertOk()
-            ->assertSee('Edit Contract C' . str_pad((string) $c->tenant_id, 3, '0', STR_PAD_LEFT))
+            ->assertSee('Edit contract C' . str_pad((string) $c->tenant_id, 3, '0', STR_PAD_LEFT))
             ->assertSee('Old term.')
             ->assertSee('Old rule.')
             ->assertSee('value="4000"', false)

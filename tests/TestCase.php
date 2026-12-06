@@ -41,5 +41,25 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->withoutVite();
+
+        // Phase A: rooms are public only when their landlord is approved (users.verified). Landlords and sublessors
+        // made by tests start approved, like every landlord who listed rooms before the rule (migration
+        // 2026_12_06_100100). Tests about unapproved landlords set verified = false themselves
+        // (see Tests\Feature\PhaseA\RoomVisibilityTest).
+        \App\Models\User::creating(function (\App\Models\User $u) {
+            if (in_array($u->role, ['landlord', 'sublessor'], true) && ! array_key_exists('verified', $u->getAttributes())) {
+                $u->verified = true;
+            }
+        });
+        // Rooms made by tests without an owner get one approved fixture landlord, so the public lists (which show
+        // only rooms of approved landlords) behave as before. Pass 'owner_id' => null explicitly to keep none.
+        \App\Models\Room::creating(function (\App\Models\Room $r) {
+            if (! array_key_exists('owner_id', $r->getAttributes())) {
+                $r->owner_id = \App\Models\User::firstOrCreate(
+                    ['email' => 'fixture-landlord@rsync.test'],
+                    ['name' => 'Fixture Landlord', 'password' => 'x', 'role' => 'landlord'],
+                )->user_id;
+            }
+        });
     }
 }

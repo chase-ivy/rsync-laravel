@@ -23,6 +23,7 @@ class RegisterTest extends TestCase
             'password' => 'Secret123',
             'password_confirmation' => 'Secret123',
             'role' => 'tenant',
+            'agree' => '1',   // Phase A: Terms and Privacy notice, required
         ], $overrides);
     }
 
@@ -77,16 +78,33 @@ class RegisterTest extends TestCase
             ->assertRedirect(route('tenant.dashboard'));
     }
 
-    public function test_duplicate_email_is_rejected_even_with_different_capitals(): void
+    public function test_duplicate_email_gets_the_same_answer_and_no_second_account(): void
     {
-        $this->post('/register', $this->form());
+        $first = $this->post('/register', $this->form());
 
-        $this->post('/register', $this->form(['email' => 'KOBE@Gmail.com']))
-            ->assertOk()
-            ->assertSee('Email already exists.')
-            ->assertSee('value="KOBE@Gmail.com"', false);
+        // Phase A (no account finding): the same redirect and message as a new account, even with other capitals.
+        $second = $this->post('/register', $this->form(['email' => 'KOBE@Gmail.com']));
+        $second->assertRedirect(route('login') . '?registered=1');
+        $this->assertSame($first->headers->get('Location'), $second->headers->get('Location'));
+        $second->assertSessionHas('status', 'Thank you. We sent an email to that address. Open it to verify your email, then log in.');
 
         $this->assertSame(1, DB::table('users')->count());
+    }
+
+    public function test_consent_is_required_not_pre_ticked_and_saved(): void
+    {
+        $this->get('/register')->assertSee('name="agree" value="1" required>', false)
+            ->assertDontSee('name="agree" value="1" checked', false)
+            ->assertSee(route('terms'), false)->assertSee(route('privacy'), false);
+
+        $this->post('/register', $this->form(['agree' => null]))->assertOk()
+            ->assertSee('Please tick the box to agree to the Terms and conditions and the Privacy notice.');
+        $this->assertSame(0, DB::table('users')->count());
+
+        $this->post('/register', $this->form())->assertRedirect();
+        $u = DB::table('users')->where('email', 'kobe@gmail.com')->first();
+        $this->assertNotNull($u->consented_at);
+        $this->assertSame(config('privacy.notice_version'), $u->consent_version);
     }
 
     public function test_invalid_role_is_rejected(): void
@@ -185,7 +203,7 @@ class RegisterTest extends TestCase
             ->assertOk()
             ->assertSee('id="plan-field" hidden', false)
             ->assertSee('<select name="plan" id="plan" disabled>', false)
-            ->assertSee('Professional — ₱399/mo');
+            ->assertSee('Professional, ₱399 a month');
     }
 
     public function test_landlord_and_sublessor_must_choose_a_plan(): void

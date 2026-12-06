@@ -76,18 +76,28 @@ class RoomPhotos
     }
 
     /**
-     * A smaller copy of a big photo (at most MAX_SIDE px, same format), or null to keep the original:
-     * no GD, a small or odd file, a rotated JPEG we cannot turn upright (no exif extension), or any error.
+     * The bytes to store instead of the upload, or null to keep the original file.
+     *
+     * - JPEG photos are ALWAYS re-encoded when GD is available, whatever their size, so camera data (EXIF: GPS
+     *   position, phone model, time) never reaches storage (security review M5). The picture is turned upright
+     *   first from its EXIF orientation (all 8 cases, mirrored ones too) when the exif extension is there.
+     * - Other formats (PNG, WEBP) are re-encoded only when they are big (over 300 kB) and the copy is smaller.
+     * - Any picture is scaled down to at most MAX_SIDE px.
+     * Used for room photos, profile photos (avatars) and repair photos (MaintenancePhotos).
      */
-    private static function shrunk(UploadedFile $file): ?string
+    public static function shrunk(UploadedFile $file): ?string
     {
         $path = $file->getRealPath();
-        if (! extension_loaded('gd') || ! $path || filesize($path) <= 300 * 1024) {
+        if (! extension_loaded('gd') || ! $path) {
             return null;
         }
         [$w, $h, $type] = @getimagesize($path) ?: [0, 0, 0];
+        $isJpeg = $type === IMAGETYPE_JPEG;
+        if (! $isJpeg && filesize($path) <= 300 * 1024) {
+            return null;
+        }
         $encode = match ($type) {
-            IMAGETYPE_JPEG => fn ($im) => imagejpeg($im, null, 80),
+            IMAGETYPE_JPEG => fn ($im) => imagejpeg($im, null, 82),
             IMAGETYPE_PNG => fn ($im) => imagepng($im, null, 9),
             IMAGETYPE_WEBP => function_exists('imagewebp') ? fn ($im) => imagewebp($im, null, 80) : null,
             default => null,
@@ -96,21 +106,23 @@ class RoomPhotos
             return null;
         }
         $orientation = 1;
-        if ($type === IMAGETYPE_JPEG) {
-            if (! function_exists('exif_read_data')) {
-                return null;   // can't tell whether the photo is rotated; GD would drop that information
-            }
+        if ($isJpeg && function_exists('exif_read_data')) {
             $orientation = (int) (@exif_read_data($path)['Orientation'] ?? 1);
         }
-        $angle = [1 => 0, 3 => 180, 6 => -90, 8 => 90][$orientation] ?? null;   // mirrored photos: keep the original
 
         try {
-            $im = $angle === null ? false : @imagecreatefromstring((string) file_get_contents($path));
+            $im = @imagecreatefromstring((string) file_get_contents($path));
             if (! $im) {
                 return null;
             }
+            // EXIF orientation 1-8: rotate and/or mirror so the stored picture is upright without its EXIF.
+            [$angle, $flip] = [1 => [0, null], 2 => [0, IMG_FLIP_HORIZONTAL], 3 => [180, null], 4 => [0, IMG_FLIP_VERTICAL],
+                5 => [-90, IMG_FLIP_HORIZONTAL], 6 => [-90, null], 7 => [90, IMG_FLIP_HORIZONTAL], 8 => [90, null]][$orientation] ?? [0, null];
             if ($angle) {
                 $im = imagerotate($im, $angle, 0);
+            }
+            if ($flip !== null) {
+                imageflip($im, $flip);
             }
             $scale = min(1, self::MAX_SIDE / max(imagesx($im), imagesy($im)));
             if ($scale < 1) {
@@ -124,8 +136,12 @@ class RoomPhotos
             } finally {
                 $bytes = (string) ob_get_clean();
             }
+            if ($bytes === '') {
+                return null;
+            }
 
-            return $bytes !== '' && strlen($bytes) < filesize($path) ? $bytes : null;
+            // A JPEG is always replaced (that is what removes its EXIF); others only when the copy is smaller.
+            return $isJpeg || strlen($bytes) < filesize($path) ? $bytes : null;
         } catch (\Throwable) {
             return null;
         }

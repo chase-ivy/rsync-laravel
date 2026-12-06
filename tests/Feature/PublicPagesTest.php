@@ -96,7 +96,8 @@ class PublicPagesTest extends TestCase
     public function test_pricing_buttons_and_links_point_to_the_new_pages(): void
     {
         $this->get('/')
-            ->assertSee('onclick="selectPlan(\'Professional\')"', false)
+            ->assertSee('href="' . e(route('register', ['role' => 'landlord', 'plan' => 'Professional'])) . '"', false)
+            ->assertDontSee('onclick=', false)->assertDontSee('Hot</span>', false)
             ->assertSee('data-register-url="' . route('register') . '"', false)
             ->assertSee('href="' . route('rooms.index') . '"', false);
     }
@@ -144,7 +145,7 @@ class PublicPagesTest extends TestCase
         $this->room('Older', 1000, 'Available', 1, '2026-01-01 10:00:00');
         $this->room('Newer', 1000, 'Occupied', 1, '2026-02-01 10:00:00');
 
-        $this->get('/rooms')->assertOk()->assertSee('All Rooms')->assertSeeInOrder(['Newer', 'Older']);
+        $this->get('/rooms')->assertOk()->assertSee('All rooms')->assertSeeInOrder(['Newer', 'Older']);
     }
 
     public function test_rooms_page_search_by_name(): void
@@ -188,11 +189,11 @@ class PublicPagesTest extends TestCase
         $tenant = $this->user('t@gmail.com');
         $room = $this->room('Room 201', 4500, 'Available', 1);
 
-        $this->actingAs($tenant)->get('/rooms/' . $room->room_id)->assertSee('Apply Now');
+        $this->actingAs($tenant)->get('/rooms/' . $room->room_id)->assertSee('Apply now');
 
         // Someone else takes the only slot.
         Tenancy::create(['user_id' => $this->user('other@gmail.com')->user_id, 'room_id' => $room->room_id, 'start_date' => '2026-01-01', 'end_date' => '2026-12-01', 'status' => 'Active']);
-        $this->actingAs($tenant)->get('/rooms/' . $room->room_id)->assertSee('Room Full')->assertDontSee('Apply Now');
+        $this->actingAs($tenant)->get('/rooms/' . $room->room_id)->assertSee('Room full')->assertDontSee('Apply now');
     }
 
     public function test_landlord_sees_login_to_apply_like_before(): void

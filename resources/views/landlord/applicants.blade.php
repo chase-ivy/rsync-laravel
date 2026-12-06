@@ -30,6 +30,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
     </div>
     <p class="ap-help">Everyone who applied to one of your rooms, newest first. Contact them or send a <b>Message</b>, confirm a time to see the room, then <b>Verify</b> the people you accept and <b>Assign to room</b> to start their contract.</p>
     <p class="form-err" role="alert" id="ap_err" hidden></p>
+    @include('landlord.partials.inquiries', ['inquiries' => $inquiries])
 
     @if ($rows->isEmpty())
         <div class="empty"><p>No applications yet. When someone presses Apply on one of your rooms, they appear here.</p></div>
@@ -143,6 +144,7 @@ data-url-viewing-propose="{{ route('landlord.applications.viewing.propose') }}"
 
 <footer class="ft">
     <div class="foot-logo">RS<em>Y</em>NC</div>
+    @include('partials.legal-links')
     <p>© 2026 RSYNC. All rights reserved.</p>
 </footer>
 @endsection

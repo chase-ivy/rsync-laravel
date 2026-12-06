@@ -32,6 +32,7 @@ class Room extends Model
         'longitude',
         'address',
         'amenities',
+        'utilities',
         'price_type',
     ];
 
@@ -42,6 +43,9 @@ class Room extends Model
     ];
 
     public const DEFAULT_PRICE_TYPE = 'per_person';
+
+    /** A new listing needs a description of at least this many characters (so tenants know what to expect). */
+    public const DESCRIPTION_MIN = 40;
 
     /**
      * Amenities a landlord can tick in the Add / Edit Room window.
@@ -54,8 +58,6 @@ class Room extends Model
         'shared_cr' => ['Shared CR', 'bx-group'],
         'kitchen' => ['Kitchen access', 'bx-restaurant'],
         'laundry' => ['Laundry area', 'bx-basket'],
-        'water' => ['Water included', 'bx-water'],
-        'electricity' => ['Electricity included', 'bx-bolt-circle'],
         'aircon' => ['Air-conditioning', 'bx-wind'],
         'study_table' => ['Study table', 'bx-book-open'],
         'cabinet' => ['Cabinet / Closet', 'bx-cabinet'],
@@ -63,6 +65,18 @@ class Room extends Model
         'cctv' => ['CCTV', 'bx-cctv'],
         'curfew_free' => ['Curfew-free', 'bx-time-five'],
         'pet_friendly' => ['Pet-friendly', 'bx-heart'],
+    ];
+
+    /**
+     * Utilities the rent can include (a landlord ticks the ones they pay for). They are NOT amenities:
+     * an amenity is something the room has, a utility is a monthly bill (who pays it).
+     * key (saved in the database) => [label shown on the page, Boxicons icon].
+     * The `utilities` column is null for rooms where the landlord was never asked, and a list (maybe empty)
+     * once they answered: empty means no utility is included, the tenants pay them.
+     */
+    public const UTILITIES = [
+        'water' => ['Water', 'bx-water'],
+        'electricity' => ['Electricity', 'bx-bolt-circle'],
     ];
 
     protected function casts(): array
@@ -74,6 +88,7 @@ class Room extends Model
             'latitude' => 'float',
             'longitude' => 'float',
             'amenities' => 'array',
+            'utilities' => 'array',
             'created_at' => 'datetime',
         ];
     }
@@ -93,6 +108,27 @@ class Room extends Model
     }
 
 
+    /**
+     * Only rooms whose landlord may take tenants (Phase A, security review H2): the owner's documents were approved
+     * by an admin (users.verified) and the account is not suspended. Used by every public list, the search, the map,
+     * the room page's Apply button, and the apply and inquiry forms on the server.
+     *
+     * "Approved" = users.verified = true. Landlords who already listed rooms before this rule were marked approved
+     * once by migration 2026_12_06_100100 (users.approved_without_documents_at), so their rooms stay up.
+     */
+    public function scopeFromApprovedOwner(Builder $query): Builder
+    {
+        return $query->whereHas('owner', fn (Builder $q) => $q->where('verified', true)->whereNull('account_suspended_at'));
+    }
+
+    /** True when this room's landlord may take applications and questions right now (see scopeFromApprovedOwner). */
+    public function ownerCanTakeTenants(): bool
+    {
+        $owner = $this->relationLoaded('owner') ? $this->owner : $this->owner()->first(['user_id', 'verified', 'account_suspended_at']);
+
+        return $owner !== null && $owner->canListRooms();
+    }
+
        /** Only rooms with a free slot (fewer Active tenants than max_occupants). Full rooms are hidden from the public lists. */
     public function scopeWithOpenSlots(Builder $query): Builder
     {
@@ -110,6 +146,29 @@ class Room extends Model
         $chosen = (array) ($this->amenities ?? []);
 
         return array_filter(self::AMENITIES, fn ($key) => in_array($key, $chosen, true), ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * Utilities included in the rent, as [key => [label, icon]] in the order of UTILITIES.
+     * Empty when none is included — or when the landlord never answered (see hasUtilityAnswer()).
+     */
+    public function utilityList(): array
+    {
+        $chosen = (array) ($this->utilities ?? []);
+
+        return array_filter(self::UTILITIES, fn ($key) => in_array($key, $chosen, true), ARRAY_FILTER_USE_KEY);
+    }
+
+    /** Utilities the tenant pays on their own (the ones not ticked), as [key => [label, icon]]. */
+    public function utilitiesNotIncluded(): array
+    {
+        return array_diff_key(self::UTILITIES, $this->utilityList());
+    }
+
+    /** True once the landlord has said which utilities are included (null = never asked, shown as nothing). */
+    public function hasUtilityAnswer(): bool
+    {
+        return $this->utilities !== null;
     }
 
     /** True when the price is for the whole room (split between tenants). */

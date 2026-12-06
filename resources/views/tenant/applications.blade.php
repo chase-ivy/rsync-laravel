@@ -45,7 +45,7 @@
                 <li class="app" id="application-{{ $app->application_id }}" aria-labelledby="{{ $hId }}">
                     <span class="app-ph">
                         @if ($app->cover_image)
-                            <img src="{{ \App\Support\RoomPhotos::url($app->cover_image) }}" alt="" loading="lazy" decoding="async" width="96" height="72" onerror="this.remove()">
+                            <img src="{{ \App\Support\RoomPhotos::url($app->cover_image) }}" alt="" loading="lazy" decoding="async" width="96" height="72" data-hide-broken>
                         @endif
                         <i class="bx bx-image" aria-hidden="true"></i>
                     </span>
@@ -100,7 +100,8 @@
                         @if ($app->status === 'Pending')
                             <p class="app-note">Waiting for the landlord's answer. They can see your contact details.</p>
                         @elseif ($became)
-                            <p class="app-note ok">You rent this room now. To write to the landlord, use Message landlord on My room.</p>
+                            @php $became_t = $app->landlord_name ? explode(' ', trim($app->landlord_name))[0] : 'landlord'; @endphp
+                            <p class="app-note ok">You rent this room now. To write to {{ $app->landlord_name ? $became_t : 'the landlord' }}, use Message {{ $became_t }} on My room.</p>
                         @elseif ($app->status === 'Verified')
                             <p class="app-note ok">The landlord verified your application. They will contact you about the next steps.</p>
                         @elseif ($app->status === 'Rejected')
@@ -116,7 +117,7 @@
                                 @include('partials.chat-button', [
                                     'chatApp' => $app->application_id, 'chatName' => $app->landlord_name ?: 'The landlord', 'chatRoom' => $app->room_name,
                                     'chatUnread' => (int) ($unreadMessages[$app->application_id] ?? 0),
-                                    'chatLabel' => $open ? 'Message landlord' : 'Read messages', 'chatSr' => 'about ' . $app->room_name,
+                                    'chatLabel' => $open ? ($app->landlord_name ? 'Message ' . (explode(' ', trim($app->landlord_name))[0] ?: 'landlord') : 'Message landlord') : 'Read messages', 'chatSr' => 'about ' . $app->room_name,
                                     'chatClass' => $open ? 'btn btn-dark btn-sm' : 'btn btn-line btn-sm',
                                 ])
                                 @if ($open)

@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 /**
@@ -30,17 +31,31 @@ class ForgotPasswordController extends Controller
         return view('auth.forgot-password', ['error' => null]);
     }
 
-    /** POST /forgot-password — same flow as forgot_password.php. */
+    /** Codes one email may be sent per hour (stops email bombing; the route also limits each IP). */
+    private const SENDS_PER_HOUR = 5;
+
+    /**
+     * POST /forgot-password. The answer is the same whether or not the email has an account (security review M3):
+     * the code form opens either way, and only a real account gets an email. The code is stored hashed (M2).
+     */
     public function sendCode(Request $request)
     {
-        $email = trim((string) $request->input('email', ''));
+        $email = mb_substr(trim((string) $request->input('email', '')), 0, 100);
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return view('auth.forgot-password', ['error' => 'Please enter a valid email address.']);
+        }
+
+        $request->session()->put('reset_email', $email);
+        $request->session()->forget(['reset_verified', 'dev_otp']);
 
         // Case-insensitive like the old MariaDB database.
         $user = User::whereRaw('LOWER(email) = LOWER(?)', [$email])->first();
-
-        if (! $user) {
-            return view('auth.forgot-password', ['error' => 'No account found with that email.']);
+        $sendKey = 'otp-send:' . sha1(mb_strtolower($email));
+        if (! $user || $user->anonymised_at || RateLimiter::tooManyAttempts($sendKey, self::SENDS_PER_HOUR)) {
+            return redirect()->route('password.otp');
         }
+        RateLimiter::hit($sendKey, 3600);
+        $request->session()->put('reset_email', $user->email);
 
         // Delete old codes for this email, then make a new one that expires in 10 minutes.
         PasswordReset::whereRaw('LOWER(email) = LOWER(?)', [$user->email])->delete();
@@ -49,23 +64,21 @@ class ForgotPasswordController extends Controller
 
         PasswordReset::create([
             'email' => $user->email,
-            'otp' => $otp,
+            'otp' => '',                     // the code itself is never stored, only its hash
+            'code_hash' => Hash::make($otp),
+            'attempts' => 0,
             'expires_at' => now()->addMinutes(10),
             'used' => false,
         ]);
 
-        $request->session()->put('reset_email', $user->email);
-        $request->session()->forget(['reset_attempts', 'reset_verified', 'dev_otp']);
-
-        // Same email text as the old app.
         try {
             Mail::raw(
                 "Hello {$user->name},\n\n"
-                . "Your OTP code is: {$otp}\n\n"
+                . "Your RSYNC password reset code is: {$otp}\n\n"
                 . "This code expires in 10 minutes.\n"
-                . "If you did not request this, ignore this email.\n\n"
-                . '— RSYNC Team',
-                fn ($message) => $message->to($user->email)->subject('RSYNC — Your Password Reset OTP')
+                . "If you did not ask for it, ignore this email. Your password stays the same.\n\n"
+                . 'RSYNC',
+                fn ($message) => $message->to($user->email)->subject('RSYNC: your password reset code')
             );
             $sent = true;
         } catch (Throwable $e) {
@@ -103,7 +116,10 @@ class ForgotPasswordController extends Controller
         ]);
     }
 
-    /** POST /verify-otp */
+    /**
+     * POST /verify-otp. Wrong tries are counted on the code's row in the database with one atomic UPDATE, so many
+     * requests sent at once cannot get more than MAX_ATTEMPTS guesses (the old counter lived in the session).
+     */
     public function checkCode(Request $request)
     {
         $email = $request->session()->get('reset_email');
@@ -112,37 +128,34 @@ class ForgotPasswordController extends Controller
         }
 
         $code = trim((string) $request->input('otp', ''));
-        $reset = PasswordReset::where('email', $email)->where('used', false)->latest('id')->first();
+        $reset = PasswordReset::whereRaw('LOWER(email) = LOWER(?)', [$email])->where('used', false)->latest('id')->first();
 
-        $valid = $reset
+        // Take one try first. 0 rows changed = no tries left (or the code was used meanwhile).
+        $tookTry = $reset && PasswordReset::whereKey($reset->id)->where('used', false)
+            ->where('attempts', '<', self::MAX_ATTEMPTS)->increment('attempts') === 1;
+
+        $valid = $tookTry
             && $reset->expires_at->isFuture()
             && preg_match('/^\d{6}$/', $code)
-            && hash_equals($reset->otp, $code);
+            && $reset->code_hash
+            && Hash::check($code, $reset->code_hash);
 
         if (! $valid) {
-            // Too many wrong tries → the code stops working (stops guessing all 1,000,000 codes).
-            $attempts = $request->session()->increment('reset_attempts');
-            if ($reset && $attempts >= self::MAX_ATTEMPTS) {
-                $reset->update(['used' => true]);
-
-        // Tell the owner by email. If sending fails, the new password still counts.
-        try {
-            $user->notify(new \App\Notifications\PasswordChanged(now()));
-        } catch (Throwable $e) {
-            report($e);
-        }
+            $left = $reset ? self::MAX_ATTEMPTS - (int) PasswordReset::whereKey($reset->id)->value('attempts') : 1;
+            if ($reset && $left <= 0) {
+                PasswordReset::whereKey($reset->id)->update(['used' => true]);   // the code stops working
             }
 
             return view('auth.verify-otp', [
                 'email' => $email,
                 'devOtp' => $request->session()->get('dev_otp'),
-                'error' => $attempts >= self::MAX_ATTEMPTS
-                    ? 'Too many wrong codes. Please request a new OTP.'
-                    : 'Invalid or expired OTP.',
+                'error' => $reset && $left <= 0
+                    ? 'Too many wrong codes. Please ask for a new code.'
+                    : 'That code is wrong or has expired.',
             ]);
         }
 
-        $request->session()->put('reset_verified', $email);
+        $request->session()->put('reset_verified', $reset->email);
         $request->session()->forget(['reset_attempts', 'dev_otp']);
 
         return redirect()->route('password.reset');
@@ -202,6 +215,11 @@ class ForgotPasswordController extends Controller
         $user->save();
 
         $reset->update(['used' => true]);
+
+        // Log out every other device: sessions saved in the database for this person are removed (review L9).
+        if (config('session.driver') === 'database') {
+            \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))->where('user_id', $user->user_id)->delete();
+        }
 
         // Tell the owner by email. If sending fails, the new password still counts.
         try {

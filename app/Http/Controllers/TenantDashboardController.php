@@ -3,14 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\ApplicationMessage;
+use App\Models\Bill;
 use App\Models\MaintenanceRequest;
 use App\Models\Payment;
 use App\Models\RoomApplication;
 use App\Models\RoomImage;
 use App\Models\Tenancy;
 use App\Models\User;
+use App\Support\BillReminders;
 use App\Support\MessageThread;
 use App\Support\TenantAttention;
+use App\Support\TenantRooms;
 use App\Support\ViewingTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,12 +22,16 @@ use Illuminate\View\View;
 
 /**
  * Replaces tenant_dashboard.php. Only tenants get here (route uses the 'role:tenant' check).
- * Four pages under the shared top bar: My room (index), Payments, Repairs and Applications.
+ * Four pages under the shared top bar: My room (index), Payments (with the landlord's bills), Repairs and Applications.
  * The forms post to TenantRequestController / TenantApplicationController and come back to their page.
  */
 class TenantDashboardController extends Controller
 {
-    /** GET /tenant/dashboard — My room: the room card and "Needs your attention". */
+    /**
+     * GET /tenant/dashboard — My room: the room card and "Needs your attention".
+     * Phase B: with 2 or more running contracts a row of room buttons picks one (?room=<contract>; the first one when
+     * nothing is picked); each button shows that room's to-do count. One room looks exactly as before.
+     */
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -34,42 +41,90 @@ class TenantDashboardController extends Controller
         $maintenance = $this->loadMaintenance($user);
         $payments = $this->loadPayments($user);
         $today = now('Asia/Manila');
+        BillReminders::runOncePerDay();   // after the page is sent; see docs/BILLS.md
+
+        $attention = TenantAttention::items($bookings, $payments, $maintenance, $applications, $archivedApps, $today, $this->openBills($user));
+        // A notice link ?chat=t12 opens that contract's room, so its Message button is on the page.
+        $chat = $request->query('chat');
+        if (! TenantRooms::requested($request) && is_string($chat) && preg_match('/^t(\d+)$/', $chat, $m)) {
+            $request->query->set('room', $m[1]);
+        }
+        $picked = TenantRooms::picked($request, $bookings) ?? $bookings->first();
+        $shown = $bookings->count() > 1 && $picked ? $bookings->filter(fn ($b) => $b->is($picked))->values() : $bookings;
 
         return view('tenant.dashboard', $this->flash($request) + [
-            'bookings' => $bookings,
+            'bookings' => $shown,
+            'allBookings' => $bookings,
+            'picked' => $picked,
+            'roomCounts' => TenantAttention::countsByRoom($attention),
             'applications' => $applications,
             'archivedApps' => $archivedApps,
-            'attention' => TenantAttention::items($bookings, $payments, $maintenance, $applications, $archivedApps, $today),
+            'attention' => $bookings->count() > 1 ? TenantAttention::forRoom($attention, $picked?->tenant_id) : $attention,
             // Unread messages from the landlord per contract ("1 new" on Message landlord).
             'unreadTenancy' => MessageThread::unreadCounts($user, $bookings->pluck('tenant_id'), asLandlord: false, kind: MessageThread::TENANCY),
         ]);
     }
 
-    /** GET /tenant/payments — record a payment, and the list of payments. */
+    /** Paid bills shown under "Paid bills" on the Payments page. */
+    public const PAID_BILLS_SHOWN = 5;
+
+    /**
+     * GET /tenant/payments — the bills from the landlord, record a payment, and the list of payments.
+     * With 2 or more rooms: nothing picked = every room (each line says its room, the form asks "Which room is this
+     * for?"); ?room= = only that contract's bills and payments.
+     */
     public function payments(Request $request): View
     {
         $user = $request->user();
         $bookings = $this->loadBookings($user);
+        $picked = TenantRooms::picked($request, $bookings);
         $payments = $this->loadPayments($user);
-        $first = $bookings->first();
+        $attention = TenantAttention::items($bookings, $payments, collect(), collect(), [], now('Asia/Manila'), $this->openBills($user));
+        if ($bookings->count() > 1 && $picked) {
+            $payments = $payments->where('tenancy_id', $picked->tenant_id)->values();
+        }
+        $onlyPicked = fn ($q) => $bookings->count() > 1 && $picked ? $q->where('tenancy_id', $picked->tenant_id) : $q;
+        BillReminders::runOncePerDay();   // after the page is sent; see docs/BILLS.md
 
         return view('tenant.payments', $this->flash($request) + [
             'bookings' => $bookings,
+            'picked' => $picked,
+            'roomCounts' => $this->moneyCounts($attention),
             'payments' => $payments,
-            'nextDue' => $first ? TenantAttention::nextDue($first, now('Asia/Manila')) : null,
+            // Bills (rent, water, electricity, …): everything still to pay, soonest first, and the last few paid ones.
+            'openBills' => $onlyPicked(Bill::forTenant($user->user_id)->with('tenancy.room:room_id,room_name'))
+                ->whereIn('status', [Bill::UNPAID, Bill::REPORTED])
+                ->orderBy('due_date')->orderBy('bill_id')
+                ->get(),
+            'paidBills' => $onlyPicked(Bill::forTenant($user->user_id)->with('tenancy.room:room_id,room_name'))
+                ->where('status', Bill::PAID)
+                ->orderByDesc('paid_at')->orderByDesc('bill_id')
+                ->limit(self::PAID_BILLS_SHOWN)
+                ->get(),
+            'billToday' => \Illuminate\Support\Carbon::parse(now('Asia/Manila')->toDateString()),
+            'nextDue' => $picked ? TenantAttention::nextDue($picked, now('Asia/Manila')) : null,
             'paidTotal' => (float) $payments->where('status', 'Verified')->sum('amount'),
             'waitingTotal' => (float) $payments->where('status', 'Pending')->sum('amount'),
         ]);
     }
 
-    /** GET /tenant/repairs — ask for a repair, and the requests with the landlord's replies. */
+    /** GET /tenant/repairs — ask for a repair, and the requests with the landlord's replies (per room with ?room=). */
     public function repairs(Request $request): View
     {
         $user = $request->user();
+        $bookings = $this->loadBookings($user);
+        $picked = TenantRooms::picked($request, $bookings);
+        $maintenance = $this->loadMaintenance($user, withPhotos: true);
+        $attention = TenantAttention::items($bookings, collect(), $maintenance, collect(), [], now('Asia/Manila'));
+        if ($bookings->count() > 1 && $picked) {
+            $maintenance = $maintenance->where('room_id', $picked->room_id)->values();
+        }
 
         return view('tenant.repairs', $this->flash($request) + [
-            'bookings' => $this->loadBookings($user),
-            'maintenance' => $this->loadMaintenance($user),
+            'bookings' => $bookings,
+            'picked' => $picked,
+            'roomCounts' => TenantAttention::countsByRoom($attention),
+            'maintenance' => $maintenance,
         ]);
     }
 
@@ -107,12 +162,13 @@ class TenantDashboardController extends Controller
     /** The tenant's Active rentals, oldest start first (same query as before). */
     private function loadBookings(User $user): Collection
     {
-        return Tenancy::with(['room' => fn ($q) => $q->withListingInfo(), 'room.owner:user_id,name'])
-            ->where('user_id', $user->user_id)
-            ->where('status', 'Active')
-            ->orderBy('start_date')
-            ->orderBy('tenant_id')
-            ->get();
+        return TenantRooms::active($user);
+    }
+
+    /** Money to-dos per room for the Payments page buttons (rent and bills only). */
+    private function moneyCounts(array $attention): array
+    {
+        return TenantAttention::countsByRoom(array_filter($attention, fn ($i) => str_starts_with($i['key'], 'rent-') || str_starts_with($i['key'], 'bill-')));
     }
 
     /**
@@ -144,12 +200,22 @@ class TenantDashboardController extends Controller
                 Tenancy::where('user_id', $user->user_id)->get(['tenant_id', 'user_id', 'room_id', 'application_id']));
     }
 
-    private function loadMaintenance(User $user): Collection
+    private function loadMaintenance(User $user, bool $withPhotos = false): Collection
     {
         return MaintenanceRequest::with(['room:room_id,room_name,owner_id', 'room.owner:user_id,name'])
+            ->when($withPhotos, fn ($q) => $q->with('images:image_id,request_id'))
             ->where('tenant_id', $user->user_id)
             ->orderByDesc('submitted_at')
             ->orderByDesc('request_id')
+            ->get();
+    }
+
+    /** The tenant's bills still to pay (or waiting for the landlord to confirm), soonest first. */
+    private function openBills(User $user): Collection
+    {
+        return Bill::forTenant($user->user_id)->with('tenancy.room:room_id,room_name')
+            ->whereIn('status', [Bill::UNPAID, Bill::REPORTED])
+            ->orderBy('due_date')->orderBy('bill_id')
             ->get();
     }
 
