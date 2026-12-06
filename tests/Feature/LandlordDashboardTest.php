@@ -55,7 +55,7 @@ class LandlordDashboardTest extends TestCase
 
     private function roomForm(array $overrides = []): array
     {
-        return array_merge(['room_name' => 'Room 305', 'address' => '12 Lower Magsaysay Ave, Brgy. Lourdes', 'price' => '3900', 'max_occupants' => '2', 'description' => 'Near the school'], $overrides);
+        return array_merge(['room_name' => 'Room 305', 'address' => '12 Lower Magsaysay Ave, Brgy. Lourdes', 'price' => '3900', 'max_occupants' => '2', 'description' => 'Quiet room near the school, with a bed, a study table and a window. No pets.'], $overrides);
     }
 
     // ---------- Page ----------
@@ -269,7 +269,7 @@ class LandlordDashboardTest extends TestCase
         $this->post('/landlord/tenants/remove', ['tenant_id' => $a->tenant_id])->assertExactJson(['status' => 'removed']);
         $this->assertSame('Left', $a->fresh()->status);
         $this->assertSame('2026-10-18', $a->fresh()->end_date->format('Y-m-d'), 'later end date becomes today');
-        $this->assertSame('Occupied', $room->fresh()->status, 'someone still lives there (same rule as before)');
+        $this->assertSame('Available', $room->fresh()->status, 'bug fix: 1 of 2 slots is used, so the room has a free slot again');
 
         $this->post('/landlord/tenants/remove', ['tenant_id' => $b->tenant_id]);
         $this->assertSame('2026-03-01', $b->fresh()->end_date->format('Y-m-d'), 'earlier end date stays');

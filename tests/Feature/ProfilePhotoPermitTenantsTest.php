@@ -148,10 +148,11 @@ class ProfilePhotoPermitTenantsTest extends TestCase
         $this->actingAs($withPermit)->post('/account/permit', ['permit' => UploadedFile::fake()->image('permit.jpg')]);
 
         $admin = $this->user('a@gmail.com', 'admin');
-        $this->actingAs($admin)->get('/admin/dashboard')
+        $html = $this->actingAs($admin)->get('/admin/dashboard')
             ->assertSee('Permit Landlord')
             ->assertSee(route('account.permit.show', $withPermit->user_id))
-            ->assertDontSee('No Permit Landlord');
+            ->getContent();
+        $this->assertStringNotContainsString('No Permit Landlord', $this->verifyUsersCard($html));
 
         $this->post(route('admin.users.approve', $withPermit->user_id));
         $this->assertSame('approved', $withPermit->fresh()->permitStatus());

@@ -121,6 +121,9 @@ class LandlordTenantController extends Controller
             $current = $room->tenancies()->where('status', 'Active')->count();
 
             // Same checks and messages as before, in the same order.
+            if ($room->isUnderMaintenance()) {
+                return $this->error('This room is under maintenance. Make it available first.');
+            }
             if ($current >= $room->max_occupants) {
                 return $this->error("Room is full ({$current}/{$room->max_occupants} slots)");
             }
@@ -132,6 +135,9 @@ class LandlordTenantController extends Controller
             }
             if ($end <= $start) {
                 return $this->error('End date must be after start date.');
+            }
+            if (\Illuminate\Support\Carbon::parse($end)->greaterThan(\Illuminate\Support\Carbon::parse($start)->addYears(5))) {
+                return $this->error('A contract can be at most 5 years long.');
             }
 
             // Business rule: a tenant rents one room at a time (checked after the old checks, inside the lock).
@@ -154,7 +160,7 @@ class LandlordTenantController extends Controller
                 'monthly_rent' => $room->perPersonRent(),
             ] + ContractTemplate::termsFor($owner));
 
-            $room->update(['status' => $current + 1 >= $room->max_occupants ? 'Occupied' : 'Available']);
+            $room->syncStatus();   // Occupied only when full
 
             return $tenancy;
         });
@@ -176,16 +182,20 @@ class LandlordTenantController extends Controller
         if (! $tenancy || ! $this->ownRoom($request, $tenancy->room_id)) {
             return $this->error('Tenant not found');
         }
+        if ($tenancy->status !== 'Active') {
+            return $this->error('This tenant has already moved out.');
+        }
 
         $today = now()->startOfDay();
-        $tenancy->update([
-            'status' => 'Left',
-            'end_date' => $tenancy->end_date->lessThan($today) ? $tenancy->end_date : $today,
-        ]);
-
-        // Same rule as before: any tenant left → Occupied, nobody left → Available.
-        $remaining = Tenancy::where('room_id', $tenancy->room_id)->where('status', 'Active')->count();
-        Room::whereKey($tenancy->room_id)->update(['status' => $remaining > 0 ? 'Occupied' : 'Available']);
+        DB::transaction(function () use ($tenancy, $today) {
+            $room = Room::whereKey($tenancy->room_id)->lockForUpdate()->first();
+            $tenancy->update([
+                'status' => 'Left',
+                'end_date' => $tenancy->end_date->lessThan($today) ? $tenancy->end_date : $today,
+            ]);
+            // Fixed: the room is Available again as soon as it has a free slot (it used to stay "Occupied" while anyone lived there).
+            $room?->syncStatus();
+        });
         RoomFilters::forgetListed();   // a mass update fires no model events
 
         return response()->json(['status' => 'removed']);
@@ -297,6 +307,10 @@ class LandlordTenantController extends Controller
             'unreadTotal' => array_sum($unread),
             'waiting' => $apps->where('status', 'Pending')->count(),
             'slots' => ViewingTime::slots(),
+            // Questions from visitors, with or without an account (the "Ask the landlord" form on a room page).
+            'inquiries' => \App\Models\RoomInquiry::with('room:room_id,room_name')
+                ->whereHas('room', fn ($q) => $q->where('owner_id', $request->user()->user_id))
+                ->latest('id')->limit(20)->get(),
         ]);
     }
 

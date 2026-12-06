@@ -34,7 +34,10 @@ export default defineConfig({
                 'resources/css/chat.css',      // RSYNC messages window (landlord pages + tenant dashboard)
                 'resources/css/landlord-tenants.css', // RSYNC landlord Tenants page (grouped by room)
                 'resources/js/landlord-tenants.js',
-                'resources/js/landlord-repairs.js',   // RSYNC landlord Repairs board
+                'resources/js/landlord-repairs.js',   // RSYNC landlord Repairs page
+                'resources/css/reviews.css',   // RSYNC ratings and feedback
+                'resources/css/feedback.css',  // RSYNC /feedback page
+                'resources/css/subscription.css',   // RSYNC landlord Subscription page
                 
             ],
             refresh: true,

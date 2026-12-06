@@ -146,7 +146,7 @@ class LoginTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.9'])
             ->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123'])
             ->assertRedirect(route('tenant.dashboard'));
-        $this->get('/logout');
+        $this->post('/logout');
 
         // After the minute: the right password works.
         $this->travel(46)->seconds();
@@ -167,7 +167,7 @@ class LoginTest extends TestCase
         $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123'])
             ->assertRedirect(route('tenant.dashboard'));
         $this->assertSame(0, RateLimiter::attempts('login-tries:kobe@gmail.com|127.0.0.1'));
-        $this->get('/logout');
+        $this->post('/logout');
 
         // So 4 more wrong tries are still not a lock.
         for ($i = 1; $i <= 4; $i++) {
@@ -204,17 +204,48 @@ class LoginTest extends TestCase
         $this->assertNotSame($before, session()->getId());
     }
 
-    public function test_logout_by_link_and_by_form(): void
+    public function test_logout_asks_first_then_ends_the_session_with_a_message(): void
     {
         $this->makeUser('kobe@gmail.com', 'tenant');
+        $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);
+        $this->assertAuthenticated();
 
-        foreach (['get', 'post'] as $method) {
-            $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);
-            $this->assertAuthenticated();
+        // The link only shows the question; the person is still logged in and can cancel.
+        $this->get('/logout')->assertOk()->assertSee('Log out of RSYNC?')->assertSee('Cancel');
+        $this->assertAuthenticated();
 
-            $this->$method('/logout')->assertRedirect(route('login'));
-            $this->assertGuest();
-        }
+        $this->post('/logout')->assertRedirect(route('login'))->assertSessionHas('status', 'You have been logged out.');
+        $this->assertGuest();
+    }
+
+    public function test_logout_page_without_a_login_goes_to_the_login_page(): void
+    {
+        $this->get('/logout')->assertRedirect(route('login'));
+    }
+
+    public function test_logged_in_people_do_not_see_the_login_form_again(): void
+    {
+        $this->makeUser('kobe@gmail.com', 'tenant');
+        $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);
+
+        $this->get('/login')->assertRedirect(route('tenant.dashboard'));
+    }
+
+    public function test_private_pages_are_not_cached_by_the_browser(): void
+    {
+        $this->makeUser('kobe@gmail.com', 'tenant');
+        $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);
+
+        $this->assertStringContainsString('no-store', $this->get('/tenant/dashboard')->headers->get('Cache-Control'));
+    }
+
+    public function test_wrong_role_page_ends_on_the_own_dashboard_with_a_message(): void
+    {
+        $this->makeUser('mae@gmail.com', 'landlord');
+        $this->post('/login', ['email' => 'mae@gmail.com', 'password' => 'secret123']);
+
+        $this->get('/tenant/dashboard')->assertRedirect(route('login'))->assertSessionHas('msg', 'err:You do not have access to that page.');
+        $this->followingRedirects()->get('/tenant/dashboard')->assertSee('You do not have access to that page.');
     }
 
     public function test_tenant_dashboard_is_only_for_tenants(): void
@@ -224,7 +255,7 @@ class LoginTest extends TestCase
         $this->makeUser('mae@gmail.com', 'landlord');
         $this->post('/login', ['email' => 'mae@gmail.com', 'password' => 'secret123']);
         $this->get('/tenant/dashboard')->assertRedirect(route('login'));
-        $this->get('/logout');
+        $this->post('/logout');
 
         $this->makeUser('kobe@gmail.com', 'tenant');
         $this->post('/login', ['email' => 'kobe@gmail.com', 'password' => 'secret123']);

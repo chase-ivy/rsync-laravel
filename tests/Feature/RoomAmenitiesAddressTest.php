@@ -46,7 +46,7 @@ class RoomAmenitiesAddressTest extends TestCase
     private function form(array $overrides = []): array
     {
         return array_merge([
-            'room_name' => 'Room 305', 'price' => '3900', 'max_occupants' => '2', 'description' => 'Near the school',
+            'room_name' => 'Room 305', 'price' => '3900', 'max_occupants' => '2', 'description' => 'Quiet room near the school, with a bed, a study table and a window. No pets.',
             'address' => '12 Lower Magsaysay Ave, Brgy. Lourdes',
             'amenities' => ['wifi', 'own_cr'],
             'images' => [UploadedFile::fake()->image('cover.jpg')],

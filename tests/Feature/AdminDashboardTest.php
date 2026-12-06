@@ -40,7 +40,7 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($this->user('l@gmail.com', 'landlord'))->get('/admin/dashboard')->assertRedirect(route('login'));
 
         $this->admin();
-        $this->get('/logout');
+        $this->post('/logout');
         $this->post('/login', ['email' => 'admin@gmail.com', 'password' => 'secret123'])->assertRedirect(route('admin.dashboard'));
         $this->get('/admin/dashboard')->assertOk()
             ->assertSee('Admin Dashboard')->assertSee('Financial Summary')->assertSee('Verify Users')
@@ -91,14 +91,16 @@ class AdminDashboardTest extends TestCase
         $done->forceFill(['verified' => true])->save();
         $admin = $this->admin();
 
-        $this->actingAs($admin)->get('/admin/dashboard')
-            ->assertSee('Biboy Del Rosario')->assertSee('Mark Santos')
-            ->assertDontSee('Landlord Lee')->assertDontSee('Already Done');
+        $card = $this->verifyUsersCard($this->actingAs($admin)->get('/admin/dashboard')->getContent());
+        $this->assertStringContainsString('Biboy Del Rosario', $card);
+        $this->assertStringContainsString('Mark Santos', $card);
+        $this->assertStringNotContainsString('Landlord Lee', $card);
+        $this->assertStringNotContainsString('Already Done', $card);
 
         $this->actingAs($admin)->post(route('admin.users.approve', $pending->user_id))->assertRedirect(route('admin.dashboard'));
         $this->assertTrue($pending->fresh()->verified);
         $this->actingAs($admin)->get('/admin/dashboard')->assertSee('Biboy Del Rosario is now verified.');
-        $this->actingAs($admin)->get('/admin/dashboard')->assertDontSee('Biboy Del Rosario');
+        $this->assertStringNotContainsString('Biboy Del Rosario', $this->verifyUsersCard($this->actingAs($admin)->get('/admin/dashboard')->getContent()));
     }
 
     public function test_reject_keeps_the_user_but_removes_them_from_the_list(): void
@@ -112,7 +114,7 @@ class AdminDashboardTest extends TestCase
         $this->assertFalse($fresh->verified);
         $this->assertNotNull($fresh->verification_rejected_at);
         $this->actingAs($admin)->get('/admin/dashboard')->assertSee('Mark Santos was rejected.');
-        $this->actingAs($admin)->get('/admin/dashboard')->assertDontSee('Mark Santos');
+        $this->assertStringNotContainsString('Mark Santos', $this->verifyUsersCard($this->actingAs($admin)->get('/admin/dashboard')->getContent()));
     }
 
     public function test_landlords_and_admins_cannot_be_approved_or_rejected(): void
@@ -154,7 +156,7 @@ class AdminDashboardTest extends TestCase
         $t = $this->user('t@gmail.com', 'tenant', true, 'Anna Cruz');
         $room = Room::create(['room_name' => 'Room 201', 'price' => 4500, 'description' => 'x', 'max_occupants' => 2]);
         Tenancy::create(['user_id' => $t->user_id, 'room_id' => $room->room_id, 'start_date' => '2026-05-01', 'end_date' => '2026-12-01', 'status' => 'Active']);
-        $this->actingAs($t)->post('/tenant/payments', ['amount' => '4500', 'date' => now()->toDateString()]);
+        $this->actingAs($t)->post('/tenant/payments', ['amount' => '4500', 'date' => now()->toDateString(), 'method' => 'cash']);
 
         $p = Payment::firstOrFail();
         $this->actingAs($this->admin())->post(route('admin.payments.verify', $p->payment_id));

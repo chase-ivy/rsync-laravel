@@ -12,7 +12,7 @@
 {{-- novalidate: auth.js shows our own messages under each field; the server checks everything again. --}}
 <form method="POST" action="{{ route('register.store') }}" class="box" data-validate novalidate>
     @csrf
-    <div class="box-logo">RS<span>Y</span>NC</div>
+    <a href="{{ route('home') }}" class="box-logo" aria-label="RSYNC home" style="text-decoration:none">RS<span>Y</span>NC</a>
     <h2>Create account</h2>
     <p class="sub">Join RSYNC and manage your boarding experience. You can add your name and other details after verifying your email.</p>
 
@@ -34,7 +34,7 @@
         <label for="pw">Password</label>
         <div class="inp-wrap">
             <input type="password" id="pw" name="password" placeholder="••••••••" minlength="8" required autocomplete="new-password">
-            <i class="bx bx-show clickable" onclick="togglePw()"></i>
+            <button type="button" class="pw-toggle" onclick="togglePw(this)" aria-label="Show password" aria-pressed="false" aria-controls="pw"><i class="bx bx-show" aria-hidden="true"></i></button>
         </div>
         <ul class="pw-rules" data-pw-rules aria-live="polite">
             <li data-rule="length"><i class="bx bx-circle"></i> At least 8 characters</li>
@@ -110,6 +110,6 @@
 
     <button class="btn-main" name="register">Create Account</button>
 
-    <div class="foot">Already have an account? <a href="{{ route('login') }}">Sign in</a></div>
+    <div class="foot">Already have an account? <a href="{{ route('login') }}">Sign in</a> · <a href="{{ route('home') }}">Back to home</a></div>
 </form>
 @endsection

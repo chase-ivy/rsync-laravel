@@ -17,6 +17,7 @@
     <span>RS<em>Y</em>NC</span>
     <div class="nav-actions">
         <a href="{{ route($backRoute) }}">{{ $backLabel ?? 'Back to Dashboard' }}</a>
+        @if (empty($preview))<a href="{{ route('contracts.download', $contract->tenant_id) }}" class="print-btn" style="text-decoration:none">Download copy</a>@endif
         <button type="button" class="print-btn" onclick="window.print()">Print / Save as PDF</button>
     </div>
 </nav>
@@ -34,7 +35,7 @@
         <h1>Boarding House Rental Agreement</h1>
         <div class="doc-meta">
             <span>Contract No. <strong>{{ $code }}</strong></span>
-            <span>Status: <strong>{{ $contract->status }}</strong></span>
+            <span>Status: <strong>{{ (($state ?? [])[0] ?? $contract->status) }}</strong>@if (! empty(($state ?? [])[1])) · {{ $state[1] }}@endif</span>
             <span>Printed: {{ now()->format('F j, Y') }}</span>
         </div>
         <div class="doc-meta set-by">

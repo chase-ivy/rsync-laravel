@@ -27,6 +27,10 @@ class RegisterController extends Controller
      */
     public function show(Request $request)
     {
+        if ($request->user()) {
+            return redirect()->route($request->user()->homeRoute());
+        }
+
         $plan = $this->validPlan($request->query('plan'));
 
         return view('auth.register', [

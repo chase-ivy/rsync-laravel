@@ -55,6 +55,14 @@ class RoomApplicationController extends Controller
             return $this->error('Room not found');
         }
 
+        // A full room or one under maintenance cannot receive new applications.
+        if ($room->isUnderMaintenance()) {
+            return $this->error('This room is under maintenance and is not taking applications right now.');
+        }
+        if ($room->activeTenancies()->count() >= max(1, (int) $room->max_occupants)) {
+            return $this->error('This room is full. Please choose another room.');
+        }
+
         // One application per tenant and room (the table allows only one row). A cancelled one can be sent again.
         $existing = RoomApplication::where('user_id', $user->user_id)->where('room_id', $room->room_id)->first();
         if ($existing && $existing->status !== 'Cancelled') {

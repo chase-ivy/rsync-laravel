@@ -19,7 +19,21 @@
 
         <nav class="pn-tabs-top" aria-label="Main">
             @foreach ($nav['main'] as $l)
-                <a class="pn-tl" href="{{ $l['url'] }}"{!! $here($l) !!}><i class="bx {{ $l['icon'] }}" aria-hidden="true"></i>{{ $l['label'] }}</a>
+                @if (! empty($l['children']))
+                    {{-- A tab with a drop-down (landlord Repairs: New / In progress / Done). Opens like the account menu. --}}
+                    <div class="pn-drop">
+                        <button type="button" class="pn-tl" data-pn-toggle aria-expanded="false" aria-controls="pn-drop-{{ $l['key'] }}"{!! $here($l) !!}>
+                            <i class="bx {{ $l['icon'] }}" aria-hidden="true"></i><span>{{ $l['label'] }}<i class="bx bx-chevron-down pn-caret" aria-hidden="true"></i></span>
+                        </button>
+                        <div class="pn-pop pn-drop-pop" id="pn-drop-{{ $l['key'] }}" hidden>
+                            @foreach ($l['children'] as $c)
+                                <a href="{{ $c['url'] }}"{!! $here($c) !!}><i class="bx {{ $c['icon'] }}" aria-hidden="true"></i>{{ $c['short'] }}</a>
+                            @endforeach
+                        </div>
+                    </div>
+                @else
+                    <a class="pn-tl" href="{{ $l['url'] }}"{!! $here($l) !!}><i class="bx {{ $l['icon'] }}" aria-hidden="true"></i>{{ $l['label'] }}</a>
+                @endif
             @endforeach
         </nav>
 
