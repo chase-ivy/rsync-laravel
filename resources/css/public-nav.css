@@ -179,3 +179,11 @@
 .foot-links a{display:inline-flex;align-items:center;min-height:44px;color:#fff;text-decoration:underline;text-underline-offset:3px;font-size:14px;}
 .foot-links a:hover{color:#fbe3b0;}
 .foot-links a:focus-visible{outline:3px solid #93c5fd;outline-offset:2px;}
+
+/* "Log out?" question (a <dialog> in the top bar): Cancel goes back to the person's dashboard. */
+.pn-confirm{border:0;border-radius:16px;padding:28px;width:min(92vw,380px);background:#fff;color:var(--pn-ink,#0a0a0f);box-shadow:0 20px 60px rgba(0,0,0,.25);font-family:'DM Sans',system-ui,sans-serif;}
+.pn-confirm::backdrop{background:rgba(10,10,15,.55);}
+.pn-confirm h2{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;margin:0 0 6px;}
+.pn-confirm p{font-size:16px;color:#555564;margin:0 0 22px;overflow-wrap:anywhere;}
+.pn-confirm-actions{display:flex;gap:10px;}
+.pn-confirm-actions .pn-btn{flex:1;cursor:pointer;font-family:inherit;}

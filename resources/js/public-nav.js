@@ -82,5 +82,31 @@ if (bar) {
     // Crossing the phone size while a panel is open: put it away (the Menu and the Notices change shape).
     phone.addEventListener('change', () => close(false));
 
+    // Log out asks first. Cancel puts the person back on their own dashboard (admin, landlord or tenant);
+    // "Log out" sends the same POST form as before. If JavaScript is off, the forms still log out directly.
+    const logoutBox = bar.querySelector('[data-pn-logout-dialog]');
+    if (logoutBox && typeof logoutBox.showModal === 'function') {
+        let logoutForm = null;
+        bar.querySelectorAll('form.pn-logout, form.pn-logout-sheet').forEach(form => form.addEventListener('submit', e => {
+            e.preventDefault();
+            logoutForm = form;
+            close(false);
+            logoutBox.showModal();
+            logoutBox.querySelector('[data-pn-logout-cancel]').focus();
+        }));
+        logoutBox.querySelector('[data-pn-logout-yes]').addEventListener('click', () => {
+            logoutBox.close();
+            logoutForm?.submit();   // form.submit() does not fire the submit event again
+        });
+        const cancel = () => {
+            logoutBox.close();
+            const home = new URL(logoutBox.dataset.home, location.href);
+            if (home.pathname !== location.pathname) location.assign(home.href);   // already on the dashboard: just close
+        };
+        logoutBox.querySelector('[data-pn-logout-cancel]').addEventListener('click', cancel);
+        logoutBox.addEventListener('cancel', e => { e.preventDefault(); cancel(); });   // Esc counts as Cancel
+        logoutBox.addEventListener('click', e => { if (e.target === logoutBox) cancel(); });   // a click on the dark backdrop too
+    }
+
     initNoticeBell(bar);
 }

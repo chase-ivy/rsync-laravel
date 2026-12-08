@@ -102,4 +102,16 @@
             @endif
         </div>
     </div>
+
+    @if ($user)
+        {{-- "Log out?" question. Cancel goes back to this person's own dashboard (admin, landlord or tenant); Log out sends the form above. Without JavaScript the Log out forms still work directly. --}}
+        <dialog class="pn-confirm" data-pn-logout-dialog data-home="{{ route($user->homeRoute()) }}" aria-labelledby="pn-confirm-title">
+            <h2 id="pn-confirm-title">Log out?</h2>
+            <p>You are logged in as {{ $user->email }}.</p>
+            <div class="pn-confirm-actions">
+                <button type="button" class="pn-btn pn-line" data-pn-logout-cancel>Cancel</button>
+                <button type="button" class="pn-btn pn-dark" data-pn-logout-yes>Log out</button>
+            </div>
+        </dialog>
+    @endif
 </header>

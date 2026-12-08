@@ -219,6 +219,24 @@ class LoginTest extends TestCase
         $this->get('/logout')->assertRedirect(route('login'));
     }
 
+    public function test_logout_question_cancels_back_to_each_roles_own_dashboard(): void
+    {
+        foreach ([['tenant', 'tenant.dashboard'], ['landlord', 'landlord.dashboard'], ['admin', 'admin.dashboard']] as [$role, $home]) {
+            $this->makeUser("$role@gmail.com", $role);
+            $this->post('/login', ['email' => "$role@gmail.com", 'password' => 'secret123']);
+
+            // The page with the Log out button also has a Cancel that goes to this person's own dashboard.
+            $this->get('/logout')->assertOk()->assertSee('Cancel')->assertSee('href="' . route($home) . '"', false);
+
+            // The top bar carries the "Log out?" question, with the same dashboard for Cancel.
+            $this->get(route($home))->assertOk()
+                ->assertSee('data-pn-logout-dialog', false)
+                ->assertSee('data-home="' . route($home) . '"', false);
+
+            $this->post('/logout');
+        }
+    }
+
     public function test_tenant_dashboard_is_only_for_tenants(): void
     {
         $this->get('/tenant/dashboard')->assertRedirect(route('login'));
