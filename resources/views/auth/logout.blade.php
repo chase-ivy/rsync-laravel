@@ -12,7 +12,7 @@
     <h1>Log out?</h1>
     <p class="sub">You are logged in as {{ auth()->user()->email }}.</p>
     <button type="submit" class="btn-main">Log out</button>
-    <div class="foot"><a href="{{ route(auth()->user()->homeRoute()) }}">Stay logged in</a></div>
+    <a href="{{ route(auth()->user()->homeRoute()) }}" class="btn-back">Cancel</a>
 </form>
 </main>
 @endsection
